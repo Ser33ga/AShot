@@ -243,7 +243,7 @@ public static class VideoExportService
                 if (probe.HasAudio && !opt.ReplaceOriginalAudio)
                 {
                     fc.Add(string.Format(CultureInfo.InvariantCulture,
-                        "[0:a]volume={0:F2}[origa]", Math.Clamp(opt.OriginalAudioVolume, 0, 2)));
+                        "[0:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={0:F2}[origa]", Math.Clamp(opt.OriginalAudioVolume, 0, 2)));
                     mixInputs.Add("[origa]");
                 }
 

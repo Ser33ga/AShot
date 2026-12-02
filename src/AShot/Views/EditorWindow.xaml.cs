@@ -25,6 +25,8 @@ public partial class EditorWindow : Window
 
     private bool _isPlaying;
     private bool _isScrubbing;
+    private bool _isSyncingSlider;
+    private double _currentPosSec;
     private double _totalDurationSec;
     private double _trimStartSec;
     private double _trimEndSec;
@@ -77,7 +79,12 @@ public partial class EditorWindow : Window
         };
 
         VideoPlayer.SizeChanged += (_, _) => SyncCanvasToVideo();
-        SizeChanged += (_, _) => SyncCanvasToVideo();
+        SizeChanged += (_, _) =>
+        {
+            SyncCanvasToVideo();
+            RedrawTimelineTracks();
+        };
+        TimelineTracksCanvas.SizeChanged += (_, _) => RedrawTimelineTracks();
         PreviewKeyDown += EditorWindow_KeyDown;
     }
 
@@ -98,10 +105,13 @@ public partial class EditorWindow : Window
             _totalDurationSec = VideoPlayer.NaturalDuration.TimeSpan.TotalSeconds;
             _trimStartSec = 0;
             _trimEndSec = _totalDurationSec;
+            _isSyncingSlider = true;
             TimelineSlider.Maximum = Math.Max(0.1, _totalDurationSec);
+            _isSyncingSlider = false;
             UpdateTrimText();
             UpdateTimeLabel();
             SyncCanvasToVideo();
+            RedrawTimelineTracks();
         }
     }
 
@@ -119,10 +129,15 @@ public partial class EditorWindow : Window
     {
         if (_isScrubbing || _totalDurationSec <= 0) return;
 
-        double pos = VideoPlayer.Position.TotalSeconds;
+        double pos = _isPlaying ? VideoPlayer.Position.TotalSeconds : _currentPosSec;
+        if (_isPlaying) _currentPosSec = pos;
+
+        _isSyncingSlider = true;
         TimelineSlider.Value = Math.Clamp(pos, 0, _totalDurationSec);
+        _isSyncingSlider = false;
         UpdateTimeLabel();
         RedrawAnnotationsForTime(pos);
+        RedrawTimelineTracks();
 
         if (_isPlaying && _trimEndSec > 0 && pos >= _trimEndSec)
         {
@@ -134,8 +149,10 @@ public partial class EditorWindow : Window
 
     private void PlayPlayback()
     {
-        if (VideoPlayer.Position.TotalSeconds >= _trimEndSec - 0.05)
-            VideoPlayer.Position = TimeSpan.FromSeconds(_trimStartSec);
+        if (_currentPosSec >= _trimEndSec - 0.05)
+            SeekTo(_trimStartSec);
+        else
+            VideoPlayer.Position = TimeSpan.FromSeconds(_currentPosSec);
 
         VideoPlayer.Volume = ReplaceAudioCheck.IsChecked == true ? 0 : Math.Clamp(OrigVolSlider.Value, 0, 1);
         VideoPlayer.Play();
@@ -145,9 +162,11 @@ public partial class EditorWindow : Window
 
     private void PausePlayback()
     {
+        _currentPosSec = VideoPlayer.Position.TotalSeconds;
         VideoPlayer.Pause();
         _isPlaying = false;
         PlayPauseBtn.Content = "▶ Играть";
+        UpdateTimeLabel();
     }
 
     private void PlayPauseBtn_Click(object sender, RoutedEventArgs e)
@@ -156,16 +175,37 @@ public partial class EditorWindow : Window
         else PlayPlayback();
     }
 
-    private void StepBack_Click(object sender, RoutedEventArgs e) => SeekTo(VideoPlayer.Position.TotalSeconds - 1.0);
-    private void StepFwd_Click(object sender, RoutedEventArgs e) => SeekTo(VideoPlayer.Position.TotalSeconds + 1.0);
+    private void StepBack_Click(object sender, RoutedEventArgs e) => SeekTo(_currentPosSec - 1.0);
+    private void StepFwd_Click(object sender, RoutedEventArgs e) => SeekTo(_currentPosSec + 1.0);
 
     private void SeekTo(double sec)
     {
         sec = Math.Clamp(sec, 0, Math.Max(0, _totalDurationSec));
+        _currentPosSec = sec;
         VideoPlayer.Position = TimeSpan.FromSeconds(sec);
+        _isSyncingSlider = true;
         TimelineSlider.Value = sec;
+        _isSyncingSlider = false;
         UpdateTimeLabel();
         RedrawAnnotationsForTime(sec);
+        RedrawTimelineTracks();
+    }
+
+    private void TimelineTrack_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_totalDurationSec <= 0 || TimelineTracksCanvas.ActualWidth < 2) return;
+        var pos = e.GetPosition(TimelineTracksCanvas);
+        double frac = Math.Clamp(pos.X / TimelineTracksCanvas.ActualWidth, 0, 1);
+        SeekTo(frac * _totalDurationSec);
+    }
+
+    private void TimelineSlider_DragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e)
+        => _isScrubbing = true;
+
+    private void TimelineSlider_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        _isScrubbing = false;
+        SeekTo(TimelineSlider.Value);
     }
 
     private void TimelineSlider_MouseDown(object sender, MouseButtonEventArgs e) => _isScrubbing = true;
@@ -178,38 +218,111 @@ public partial class EditorWindow : Window
 
     private void TimelineSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_isScrubbing)
-        {
-            VideoPlayer.Position = TimeSpan.FromSeconds(TimelineSlider.Value);
-            UpdateTimeLabel();
-            RedrawAnnotationsForTime(TimelineSlider.Value);
-        }
+        if (!IsLoaded || _isSyncingSlider) return;
+        _currentPosSec = TimelineSlider.Value;
+        VideoPlayer.Position = TimeSpan.FromSeconds(_currentPosSec);
+        UpdateTimeLabel();
+        RedrawAnnotationsForTime(_currentPosSec);
+        RedrawTimelineTracks();
     }
 
     private void UpdateTimeLabel()
     {
-        var cur = VideoPlayer.Position;
+        var cur = TimeSpan.FromSeconds(Math.Max(0, _currentPosSec));
         var tot = TimeSpan.FromSeconds(Math.Max(0, _totalDurationSec));
         TimeText.Text = $"{cur:mm\\:ss\\.f} / {tot:mm\\:ss\\.f}";
+
+        if (!_dubService.IsRecording && RecordDubBtn != null)
+        {
+            RecordDubBtn.Content = $"🎤 Записать голос с {cur:mm\\:ss\\.f} (R)";
+        }
+    }
+
+    private void RedrawTimelineTracks()
+    {
+        if (TimelineTracksCanvas == null) return;
+        TimelineTracksCanvas.Children.Clear();
+        double w = TimelineTracksCanvas.ActualWidth;
+        double h = TimelineTracksCanvas.ActualHeight;
+        if (w < 4 || h < 4 || _totalDurationSec <= 0) return;
+
+        // 1. Dimmed trimmed-out areas
+        if (_trimStartSec > 0.05)
+        {
+            double x = Math.Clamp(_trimStartSec / _totalDurationSec, 0, 1) * w;
+            var leftMask = new Rectangle { Width = x, Height = h, Fill = new SolidColorBrush(Color.FromArgb(140, 0, 0, 0)) };
+            TimelineTracksCanvas.Children.Add(leftMask);
+        }
+        if (_trimEndSec > 0 && _trimEndSec < _totalDurationSec - 0.05)
+        {
+            double x = Math.Clamp(_trimEndSec / _totalDurationSec, 0, 1) * w;
+            var rightMask = new Rectangle { Width = Math.Max(0, w - x), Height = h, Fill = new SolidColorBrush(Color.FromArgb(140, 0, 0, 0)) };
+            Canvas.SetLeft(rightMask, x);
+            TimelineTracksCanvas.Children.Add(rightMask);
+        }
+
+        // 2. Annotation spans (top thin coral lane)
+        foreach (var ann in _annotations)
+        {
+            double x1 = Math.Clamp(ann.StartSec / _totalDurationSec, 0, 1) * w;
+            double x2 = Math.Clamp(ann.EndSec / _totalDurationSec, 0, 1) * w;
+            var bar = new Rectangle
+            {
+                Width = Math.Max(3, x2 - x1),
+                Height = 5,
+                RadiusX = 2,
+                RadiusY = 2,
+                Fill = new SolidColorBrush(Color.FromArgb(215, 255, 70, 85))
+            };
+            Canvas.SetLeft(bar, x1);
+            Canvas.SetTop(bar, 2);
+            TimelineTracksCanvas.Children.Add(bar);
+        }
+
+        // 3. Voiceover spans (bottom bright green lane)
+        foreach (var vo in _voiceovers)
+        {
+            double x1 = Math.Clamp(vo.StartSec / _totalDurationSec, 0, 1) * w;
+            double x2 = Math.Clamp((vo.StartSec + vo.DurationSec) / _totalDurationSec, 0, 1) * w;
+            var bar = new Rectangle
+            {
+                Width = Math.Max(4, x2 - x1),
+                Height = 7,
+                RadiusX = 3,
+                RadiusY = 3,
+                Fill = new SolidColorBrush(Color.FromArgb(230, 34, 197, 94))
+            };
+            Canvas.SetLeft(bar, x1);
+            Canvas.SetTop(bar, h - 9);
+            TimelineTracksCanvas.Children.Add(bar);
+        }
+
+        // 4. Playhead indicator needle
+        double px = Math.Clamp(_currentPosSec / _totalDurationSec, 0, 1) * w;
+        var needle = new Rectangle { Width = 2, Height = h, Fill = Brushes.White };
+        Canvas.SetLeft(needle, Math.Max(0, px - 1));
+        TimelineTracksCanvas.Children.Add(needle);
     }
 
     private void SetTrimStart_Click(object sender, RoutedEventArgs e)
     {
-        double cur = VideoPlayer.Position.TotalSeconds;
+        double cur = _currentPosSec;
         if (cur < _trimEndSec - 0.2)
         {
             _trimStartSec = cur;
             UpdateTrimText();
+            RedrawTimelineTracks();
         }
     }
 
     private void SetTrimEnd_Click(object sender, RoutedEventArgs e)
     {
-        double cur = VideoPlayer.Position.TotalSeconds;
+        double cur = _currentPosSec;
         if (cur > _trimStartSec + 0.2)
         {
             _trimEndSec = cur;
             UpdateTrimText();
+            RedrawTimelineTracks();
         }
     }
 
@@ -218,6 +331,7 @@ public partial class EditorWindow : Window
         _trimStartSec = 0;
         _trimEndSec = _totalDurationSec;
         UpdateTrimText();
+        RedrawTimelineTracks();
     }
 
     private void UpdateTrimText()
@@ -276,7 +390,7 @@ public partial class EditorWindow : Window
     private (double Start, double End) ComputeAnnotationSpan()
     {
         double dur = Math.Max(0.5, _totalDurationSec);
-        double cur = Math.Clamp(VideoPlayer.Position.TotalSeconds, 0, dur);
+        double cur = Math.Clamp(_currentPosSec, 0, dur);
         string? tag = (AnnDurationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
 
         if (tag == "-1")
@@ -536,18 +650,25 @@ public partial class EditorWindow : Window
             return;
         }
 
-        double startAt = VideoPlayer.Position.TotalSeconds;
-        if (startAt >= _trimEndSec - 0.2)
+        // Start voiceover from the exact current playhead position (works paused or live punch-in while playing!)
+        double startAt = _isPlaying ? VideoPlayer.Position.TotalSeconds : _currentPosSec;
+        if (_trimEndSec > 0 && startAt >= _trimEndSec - 0.15)
         {
             startAt = _trimStartSec;
             SeekTo(startAt);
         }
+        else
+        {
+            _currentPosSec = startAt;
+        }
 
         if (_dubService.StartRecording(mic.DeviceNumber, startAt))
         {
+            var ts = TimeSpan.FromSeconds(Math.Max(0, startAt));
             RecordDubBtn.Content = "■ Остановить запись голоса (R)";
-            PlayPlayback();
-            StatusBadge.Text = "● Идёт запись озвучки...";
+            if (!_isPlaying)
+                PlayPlayback();
+            StatusBadge.Text = $"● Запись голоса с {ts:mm\\:ss\\.f}...";
         }
     }
 
@@ -555,7 +676,6 @@ public partial class EditorWindow : Window
     {
         var take = _dubService.StopRecording();
         PausePlayback();
-        RecordDubBtn.Content = "🎤 Записать голос сверху (R)";
         StatusBadge.Text = "";
 
         if (take != null)
@@ -563,6 +683,32 @@ public partial class EditorWindow : Window
             _voiceovers.Add(take);
             UpdateCounts();
             ToastNotificationWindow.ShowToast("Озвучка добавлена", take.DisplayLabel, "#22C55E");
+        }
+        UpdateTimeLabel();
+    }
+
+    private void VoiceoversList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (VoiceoversList.SelectedItem is VoiceoverTake take && !_dubService.IsRecording)
+        {
+            SeekTo(take.StartSec);
+        }
+    }
+
+    private void MoveVoiceoverToCursor_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is VoiceoverTake take)
+        {
+            take.StartSec = Math.Clamp(_currentPosSec, 0, Math.Max(0, _totalDurationSec));
+            // Force ListBox item label refresh
+            int idx = _voiceovers.IndexOf(take);
+            if (idx >= 0)
+            {
+                _voiceovers.RemoveAt(idx);
+                _voiceovers.Insert(idx, take);
+            }
+            RedrawTimelineTracks();
+            ToastNotificationWindow.ShowToast("Дорожка сдвинута", take.DisplayLabel, "#3B82F6", 1800);
         }
     }
 
@@ -597,6 +743,7 @@ public partial class EditorWindow : Window
     {
         AnnotationsCountText.Text = $"Пометки ({_annotations.Count})";
         VoiceoversCountText.Text = $"Записанные дорожки ({_voiceovers.Count})";
+        RedrawTimelineTracks();
     }
 
     // === EXPORT ===
@@ -693,14 +840,11 @@ public partial class EditorWindow : Window
     {
         if (InlineTextBoxBorder.Visibility == Visibility.Visible) return;
 
-        // Respect game-safe / mouse-only UI mode
-        if (_settings.Current.MouseOnlyUiMode || _settings.Current.DisableDrawKeyboardIntercept)
-            return;
-
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
         bool noMods = mods == ModifierKeys.None;
 
+        // Transport & voiceover punch-in shortcuts inside focused Editor window
         if (key == Key.Space && noMods)
         {
             if (_isPlaying) PausePlayback();
@@ -714,6 +858,10 @@ public partial class EditorWindow : Window
             e.Handled = true;
             return;
         }
+
+        // Respect game-safe / mouse-only UI mode for drawing shortcuts
+        if (_settings.Current.MouseOnlyUiMode || _settings.Current.DisableDrawKeyboardIntercept)
+            return;
 
         foreach (var (action, binding) in _settings.Current.DrawHotkeys)
         {

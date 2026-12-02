@@ -10,7 +10,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="56"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="106"/>
+            <RowDefinition Height="124"/>
         </Grid.RowDefinitions>
 
         <!-- Top Bar -->
@@ -189,16 +189,18 @@
 
                         <TextBlock x:Name="VoiceoversCountText" Text="Записанные дорожки (0)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,4"/>
                         <ListBox x:Name="VoiceoversList"
-                                 Height="95"
+                                 Height="104"
                                  Background="{StaticResource BgCard}"
                                  BorderBrush="{StaticResource BorderSubtle}"
-                                 BorderThickness="1">
+                                 BorderThickness="1"
+                                 SelectionChanged="VoiceoversList_SelectionChanged">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Width="265">
-                                        <TextBlock Text="{Binding DisplayLabel}" Foreground="{StaticResource TextPrimary}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,56,0"/>
+                                        <TextBlock Text="{Binding DisplayLabel}" Foreground="{StaticResource TextPrimary}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,82,0"/>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="▶" Style="{StaticResource GhostButton}" Padding="6,1" FontSize="11" Click="PlayVoiceover_Click" Tag="{Binding}" ToolTip="Прослушать дорожку"/>
+                                            <Button Content="▶" Style="{StaticResource GhostButton}" Padding="5,1" FontSize="11" Click="PlayVoiceover_Click" Tag="{Binding}" ToolTip="Прослушать дорожку"/>
+                                            <Button Content="📍" Style="{StaticResource GhostButton}" Padding="5,1" FontSize="11" Click="MoveVoiceoverToCursor_Click" Tag="{Binding}" ToolTip="Перенести начало дорожки на текущую позицию таймлайна"/>
                                             <Button Content="✕" Style="{StaticResource GhostButton}" Padding="5,1" FontSize="11" Click="DeleteVoiceover_Click" Tag="{Binding}" ToolTip="Удалить"/>
                                         </StackPanel>
                                     </Grid>
@@ -214,19 +216,30 @@
         <Border Grid.Row="2" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="18,10">
             <Grid>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="20"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Scrubber Slider -->
+                <!-- Visual Track Bar (Trim region, Green Voiceover Spans, Red Annotation Spans) -->
+                <Border Grid.Row="0" Background="#12151D" CornerRadius="4" Margin="4,0,4,4" ClipToBounds="True"
+                        MouseLeftButtonDown="TimelineTrack_MouseDown" Cursor="Hand" ToolTip="Кликните в любое место для мгновенной перемотки">
+                    <Canvas x:Name="TimelineTracksCanvas"/>
+                </Border>
+
+                <!-- Scrubber Slider (click anywhere to seek!) -->
                 <Slider x:Name="TimelineSlider"
+                        Grid.Row="1"
                         Minimum="0" Maximum="10" Value="0"
-                        PreviewMouseDown="TimelineSlider_MouseDown"
-                        PreviewMouseUp="TimelineSlider_MouseUp"
+                        IsMoveToPointEnabled="True"
+                        Thumb.DragStarted="TimelineSlider_DragStarted"
+                        Thumb.DragCompleted="TimelineSlider_DragCompleted"
+                        PreviewMouseLeftButtonDown="TimelineSlider_MouseDown"
+                        PreviewMouseLeftButtonUp="TimelineSlider_MouseUp"
                         ValueChanged="TimelineSlider_ValueChanged"/>
 
                 <!-- Transport & Trim Controls -->
-                <Grid Grid.Row="1" Margin="0,8,0,0">
+                <Grid Grid.Row="2" Margin="0,6,0,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="PlayPauseBtn" Content="▶ Играть" Style="{StaticResource SecondaryButton}" Width="96" Click="PlayPauseBtn_Click" Margin="0,0,8,0"/>
                         <Button Content="-1с" Style="{StaticResource GhostButton}" Click="StepBack_Click"/>
