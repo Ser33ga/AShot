@@ -173,7 +173,11 @@
                             <Border x:Name="MicLevelBar" HorizontalAlignment="Left" Width="0" Background="{StaticResource AccentGreen}" CornerRadius="4"/>
                         </Grid>
 
-                        <CheckBox x:Name="ReplaceAudioCheck" Style="{StaticResource DarkCheckBox}" Content="Заменить оригинальный звук видео" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="MuteDuringDubCheck" Style="{StaticResource DarkCheckBox}" IsChecked="True" Click="PreviewAudioSetting_Changed"
+                                  Content="🔇 Глушить видео во время записи голоса" Margin="0,0,0,6"
+                                  ToolTip="Выключает звук плеера только для вас на время записи озвучки — на итоговый экспорт не влияет"/>
+                        <CheckBox x:Name="ReplaceAudioCheck" Style="{StaticResource DarkCheckBox}" Click="PreviewAudioSetting_Changed"
+                                  Content="Заменить оригинальный звук видео при экспорте" Margin="0,0,0,8"/>
 
                         <Grid Margin="0,0,0,6">
                             <TextBlock Text="Громкость оригинала" Foreground="{StaticResource TextSecondary}" FontSize="11.5"/>
@@ -241,9 +245,11 @@
                 <!-- Transport & Trim Controls -->
                 <Grid Grid.Row="2" Margin="0,6,0,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="PlayPauseBtn" Content="▶ Играть" Style="{StaticResource SecondaryButton}" Width="96" Click="PlayPauseBtn_Click" Margin="0,0,8,0"/>
+                        <Button x:Name="PlayPauseBtn" Content="▶ Играть" Style="{StaticResource SecondaryButton}" Width="96" Click="PlayPauseBtn_Click" Margin="0,0,6,0"/>
+                        <ToggleButton x:Name="MutePreviewBtn" Content="🔊 Плеер" Style="{StaticResource TogglePill}" Padding="10,6" FontSize="12" Margin="0,0,8,0"
+                                      Click="PreviewAudioSetting_Changed" ToolTip="Выключить звук предпросмотра для себя (клавиша M — не влияет на экспорт)"/>
                         <Button Content="-1с" Style="{StaticResource GhostButton}" Click="StepBack_Click"/>
-                        <Button Content="+1с" Style="{StaticResource GhostButton}" Click="StepFwd_Click" Margin="0,0,14,0"/>
+                        <Button Content="+1с" Style="{StaticResource GhostButton}" Click="StepFwd_Click" Margin="0,0,12,0"/>
                         <TextBlock x:Name="TimeText" Text="00:00.0 / 00:00.0" Foreground="{StaticResource TextPrimary}" FontFamily="Consolas" FontSize="13.5" VerticalAlignment="Center"/>
                     </StackPanel>
 

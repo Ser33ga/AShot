@@ -154,11 +154,29 @@ public partial class EditorWindow : Window
         else
             VideoPlayer.Position = TimeSpan.FromSeconds(_currentPosSec);
 
-        VideoPlayer.Volume = ReplaceAudioCheck.IsChecked == true ? 0 : Math.Clamp(OrigVolSlider.Value, 0, 1);
+        UpdatePreviewAudioState();
         VideoPlayer.Play();
         _isPlaying = true;
         PlayPauseBtn.Content = "⏸ Пауза";
     }
+
+    private void UpdatePreviewAudioState()
+    {
+        if (!IsLoaded || VideoPlayer == null) return;
+
+        bool manualMute = MutePreviewBtn?.IsChecked == true;
+        bool autoMuteDuringDub = _dubService.IsRecording && MuteDuringDubCheck?.IsChecked == true;
+        bool replaceAudio = ReplaceAudioCheck?.IsChecked == true;
+
+        VideoPlayer.IsMuted = manualMute || autoMuteDuringDub || replaceAudio;
+        if (OrigVolSlider != null)
+            VideoPlayer.Volume = Math.Clamp(OrigVolSlider.Value, 0, 1);
+
+        if (MutePreviewBtn != null)
+            MutePreviewBtn.Content = manualMute ? "🔇 Плеер выкл" : "🔊 Плеер";
+    }
+
+    private void PreviewAudioSetting_Changed(object sender, RoutedEventArgs e) => UpdatePreviewAudioState();
 
     private void PausePlayback()
     {
@@ -666,6 +684,7 @@ public partial class EditorWindow : Window
         {
             var ts = TimeSpan.FromSeconds(Math.Max(0, startAt));
             RecordDubBtn.Content = "■ Остановить запись голоса (R)";
+            UpdatePreviewAudioState();
             if (!_isPlaying)
                 PlayPlayback();
             StatusBadge.Text = $"● Запись голоса с {ts:mm\\:ss\\.f}...";
@@ -676,6 +695,7 @@ public partial class EditorWindow : Window
     {
         var take = _dubService.StopRecording();
         PausePlayback();
+        UpdatePreviewAudioState();
         StatusBadge.Text = "";
 
         if (take != null)
@@ -735,8 +755,7 @@ public partial class EditorWindow : Window
         if (!IsLoaded) return;
         if (OrigVolLabel != null && OrigVolSlider != null) OrigVolLabel.Text = $"{Math.Round(OrigVolSlider.Value * 100)}%";
         if (DubVolLabel != null && DubVolSlider != null) DubVolLabel.Text = $"{Math.Round(DubVolSlider.Value * 100)}%";
-        if (VideoPlayer != null && ReplaceAudioCheck != null && OrigVolSlider != null)
-            VideoPlayer.Volume = ReplaceAudioCheck.IsChecked == true ? 0 : Math.Clamp(OrigVolSlider.Value, 0, 1);
+        UpdatePreviewAudioState();
     }
 
     private void UpdateCounts()
@@ -855,6 +874,13 @@ public partial class EditorWindow : Window
         if (key == Key.R && noMods)
         {
             ToggleVoiceoverRecording();
+            e.Handled = true;
+            return;
+        }
+        if (key == Key.M && noMods)
+        {
+            MutePreviewBtn.IsChecked = MutePreviewBtn.IsChecked != true;
+            UpdatePreviewAudioState();
             e.Handled = true;
             return;
         }
