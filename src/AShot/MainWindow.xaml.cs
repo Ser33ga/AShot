@@ -213,6 +213,39 @@ public partial class MainWindow : Window
             card.Child = grid;
             HotkeysStackPanel.Children.Add(card);
         }
+
+        // Drawing mode shortcuts reference card
+        var drawCard = new Border
+        {
+            Background = (Brush)FindResource("BgCard"),
+            BorderBrush = (Brush)FindResource("BorderSubtle"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 8, 0, 8)
+        };
+        var drawStack = new StackPanel();
+        drawStack.Children.Add(new TextBlock
+        {
+            Text = "ХОТКЕИ ВНУТРИ РЕЖИМА РИСОВАНИЯ (ЖИВАЯ ОБВОДКА И РЕДАКТОР)",
+            Foreground = (Brush)FindResource("TextSecondary"),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 6)
+        });
+        drawStack.Children.Add(new TextBlock
+        {
+            Text = "1–4 (5 текст, 0 курсор в ред.) — инструменты (Кисть / Овал / Стрелка / Рамка)\n" +
+                   "F1–F5 или Shift+1..5 — выбор цвета   •   Tab — следующий цвет по кругу\n" +
+                   "[ / ] или - / + или колесо мыши — толщина кисти\n" +
+                   "Ctrl+Z или ПКМ — отмена штриха   •   C — очистить всё   •   Esc — выйти из рисования",
+            Foreground = (Brush)FindResource("TextPrimary"),
+            FontSize = 12,
+            LineHeight = 20,
+            TextWrapping = TextWrapping.Wrap
+        });
+        drawCard.Child = drawStack;
+        HotkeysStackPanel.Children.Add(drawCard);
     }
 
     private void ResetHotkeys_Click(object sender, RoutedEventArgs e)

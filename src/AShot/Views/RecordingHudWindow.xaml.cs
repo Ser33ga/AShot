@@ -15,6 +15,7 @@ public partial class RecordingHudWindow : Window
     private readonly LiveAnnotationOverlay _overlay;
     private readonly Func<bool>? _onToggleKeyOverlay;
     private readonly DispatcherTimer _tickTimer;
+    private readonly bool _standaloneDrawMode;
     private bool _blinkState;
     private bool _keyOverlayOn;
 
@@ -22,13 +23,15 @@ public partial class RecordingHudWindow : Window
         RecordingService recording,
         LiveAnnotationOverlay overlay,
         bool keyOverlayInitiallyOn,
-        Func<bool>? onToggleKeyOverlay = null)
+        Func<bool>? onToggleKeyOverlay = null,
+        bool standaloneDrawMode = false)
     {
         InitializeComponent();
         _recording = recording;
         _overlay = overlay;
         _keyOverlayOn = keyOverlayInitiallyOn;
         _onToggleKeyOverlay = onToggleKeyOverlay;
+        _standaloneDrawMode = standaloneDrawMode;
 
         SourceInitialized += (_, _) =>
         {
@@ -38,6 +41,15 @@ public partial class RecordingHudWindow : Window
 
         Loaded += (_, _) =>
         {
+            if (_standaloneDrawMode)
+            {
+                RecordingBar.Visibility = Visibility.Collapsed;
+                DrawToolbar.Margin = new Thickness(0);
+                DrawToolbar.BorderThickness = new Thickness(0);
+                DrawToolbar.Padding = new Thickness(2);
+                DrawToolbar.Visibility = Visibility.Visible;
+            }
+
             var wa = SystemParameters.WorkArea;
             Left = wa.Left + (wa.Width - ActualWidth) / 2;
             Top = wa.Top + 14;
@@ -48,10 +60,21 @@ public partial class RecordingHudWindow : Window
         };
 
         _overlay.DrawingModeChanged += OnDrawingModeChanged;
+        _overlay.StyleChanged += OnOverlayStyleChanged;
 
         _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _tickTimer.Tick += (_, _) => UpdateTimerUi();
-        _tickTimer.Start();
+        if (!_standaloneDrawMode)
+            _tickTimer.Start();
+    }
+
+    private void OnOverlayStyleChanged()
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            UpdateToolHighlight();
+            UpdateColorHighlight();
+        });
     }
 
     private void UpdateTimerUi()
@@ -130,8 +153,7 @@ public partial class RecordingHudWindow : Window
     {
         if (sender is Button btn && btn.Tag is string tag && Enum.TryParse<AnnotationTool>(tag, out var tool))
         {
-            _overlay.CurrentTool = tool;
-            UpdateToolHighlight();
+            _overlay.SetTool(tool);
         }
     }
 
@@ -139,12 +161,7 @@ public partial class RecordingHudWindow : Window
     {
         if (sender is Button btn && btn.Tag is string hex)
         {
-            try
-            {
-                _overlay.CurrentColor = (Color)ColorConverter.ConvertFromString(hex);
-                UpdateColorHighlight();
-            }
-            catch { }
+            _overlay.SetColorHex(hex);
         }
     }
 
@@ -153,6 +170,7 @@ public partial class RecordingHudWindow : Window
         var activeBorder = new SolidColorBrush(Colors.White);
         var idleBorder = new SolidColorBrush(Color.FromArgb(90, 255, 255, 255));
         var cur = _overlay.CurrentColor;
+        ThicknessBadge.Text = $"{_overlay.CurrentThickness:0.#}px";
 
         foreach (var child in ColorSwatchesPanel.Children)
         {
@@ -176,6 +194,7 @@ public partial class RecordingHudWindow : Window
     {
         _tickTimer.Stop();
         _overlay.DrawingModeChanged -= OnDrawingModeChanged;
+        _overlay.StyleChanged -= OnOverlayStyleChanged;
         base.OnClosed(e);
     }
 }

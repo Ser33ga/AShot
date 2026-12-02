@@ -19,7 +19,7 @@
             Padding="8,5">
         <StackPanel>
             <!-- Main Compact Floating Recording Bar -->
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+            <StackPanel x:Name="RecordingBar" Orientation="Horizontal" VerticalAlignment="Center"
                         MouseLeftButtonDown="MainPill_MouseLeftButtonDown" Background="Transparent">
                 <Ellipse x:Name="RecDot" Width="10" Height="10" Fill="#FF3B4D" Margin="4,0,8,0"/>
                 <TextBlock x:Name="TimerText" Text="00:00" Foreground="White" FontFamily="Consolas"
@@ -46,18 +46,19 @@
                     Margin="0,6,0,0"
                     Padding="2,6,2,1"
                     BorderBrush="#28FFFFFF"
-                    BorderThickness="0,1,0,0">
+                    BorderThickness="0,1,0,0"
+                    MouseLeftButtonDown="MainPill_MouseLeftButtonDown">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="ToolPenBtn" Content="Кисть" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Pen"/>
-                    <Button x:Name="ToolEllipseBtn" Content="Овал" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Ellipse"/>
-                    <Button x:Name="ToolArrowBtn" Content="Стрелка" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Arrow"/>
-                    <Button x:Name="ToolRectBtn" Content="Рамка" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Rectangle"/>
+                    <Button x:Name="ToolPenBtn" Content="1 Кисть" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Pen" ToolTip="Кисть (клавиша 1)"/>
+                    <Button x:Name="ToolEllipseBtn" Content="2 Овал" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Ellipse" ToolTip="Овал / круг (клавиша 2)"/>
+                    <Button x:Name="ToolArrowBtn" Content="3 Стрелка" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Arrow" ToolTip="Стрелка (клавиша 3)"/>
+                    <Button x:Name="ToolRectBtn" Content="4 Рамка" Style="{StaticResource GhostButton}" Padding="8,4" FontSize="11.5" Click="Tool_Click" Tag="Rectangle" ToolTip="Прямоугольник (клавиша 4)"/>
 
                     <Border Width="1" Height="16" Background="#28FFFFFF" Margin="6,0"/>
 
                     <!-- Color swatches with active selection ring -->
                     <StackPanel x:Name="ColorSwatchesPanel" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="ColorRedBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#FF3B30" ToolTip="Красный">
+                        <Button x:Name="ColorRedBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#FF3B30" ToolTip="Красный (F1 / Shift+1 / Tab)">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" CornerRadius="12" Padding="2" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
@@ -66,7 +67,7 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="ColorYellowBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#FFD60A" ToolTip="Жёлтый">
+                        <Button x:Name="ColorYellowBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#FFD60A" ToolTip="Жёлтый (F2 / Shift+2 / Tab)">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" CornerRadius="12" Padding="2" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
@@ -75,7 +76,7 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="ColorGreenBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#30D158" ToolTip="Зелёный">
+                        <Button x:Name="ColorGreenBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#30D158" ToolTip="Зелёный (F3 / Shift+3 / Tab)">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" CornerRadius="12" Padding="2" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
@@ -84,7 +85,7 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="ColorCyanBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#38BDF8" ToolTip="Голубой">
+                        <Button x:Name="ColorCyanBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#38BDF8" ToolTip="Голубой (F4 / Shift+4 / Tab)">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" CornerRadius="12" Padding="2" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
@@ -93,7 +94,7 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-                        <Button x:Name="ColorWhiteBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#FFFFFF" ToolTip="Белый">
+                        <Button x:Name="ColorWhiteBtn" Width="24" Height="24" Margin="1,0" Cursor="Hand" Click="Color_Click" Tag="#FFFFFF" ToolTip="Белый (F5 / Shift+5 / Tab)">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" CornerRadius="12" Padding="2" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
@@ -103,6 +104,9 @@
                             </Button.Template>
                         </Button>
                     </StackPanel>
+
+                    <TextBlock x:Name="ThicknessBadge" Text="4.5px" Foreground="#9AA3B8" FontFamily="Consolas" FontSize="11"
+                               VerticalAlignment="Center" Margin="6,0,2,0" ToolTip="Толщина кисти: [ / ] или колесо мыши"/>
 
                     <Border Width="1" Height="16" Background="#28FFFFFF" Margin="6,0"/>
 

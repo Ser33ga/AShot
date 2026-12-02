@@ -94,12 +94,12 @@
                         <TextBlock Text="РИСОВАНИЕ ПОВЕРХ ВИДЕО" Foreground="{StaticResource TextSecondary}" FontSize="11" FontWeight="Bold" Margin="0,0,0,8"/>
 
                         <UniformGrid Columns="3" Margin="0,0,0,8">
-                            <ToggleButton x:Name="ToolPen" Content="✏ Кисть" Style="{StaticResource TogglePill}" Padding="6,6" Margin="0,0,4,4" Click="ToolToggle_Click" Tag="Pen" IsChecked="True"/>
-                            <ToggleButton x:Name="ToolEllipse" Content="◯ Овал" Style="{StaticResource TogglePill}" Padding="6,6" Margin="2,0,2,4" Click="ToolToggle_Click" Tag="Ellipse"/>
-                            <ToggleButton x:Name="ToolArrow" Content="↗ Стрелка" Style="{StaticResource TogglePill}" Padding="6,6" Margin="4,0,0,4" Click="ToolToggle_Click" Tag="Arrow"/>
-                            <ToggleButton x:Name="ToolRect" Content="▭ Рамка" Style="{StaticResource TogglePill}" Padding="6,6" Margin="0,0,4,0" Click="ToolToggle_Click" Tag="Rectangle"/>
-                            <ToggleButton x:Name="ToolText" Content="T Текст" Style="{StaticResource TogglePill}" Padding="6,6" Margin="2,0,2,0" Click="ToolToggle_Click" Tag="Text"/>
-                            <ToggleButton x:Name="ToolNone" Content="🖱 Курсор" Style="{StaticResource TogglePill}" Padding="6,6" Margin="4,0,0,0" Click="ToolToggle_Click" Tag="None"/>
+                            <ToggleButton x:Name="ToolPen" Content="1 ✏ Кисть" Style="{StaticResource TogglePill}" Padding="6,6" Margin="0,0,4,4" Click="ToolToggle_Click" Tag="Pen" IsChecked="True" ToolTip="Кисть (клавиша 1)"/>
+                            <ToggleButton x:Name="ToolEllipse" Content="2 ◯ Овал" Style="{StaticResource TogglePill}" Padding="6,6" Margin="2,0,2,4" Click="ToolToggle_Click" Tag="Ellipse" ToolTip="Овал (клавиша 2)"/>
+                            <ToggleButton x:Name="ToolArrow" Content="3 ↗ Стрелка" Style="{StaticResource TogglePill}" Padding="6,6" Margin="4,0,0,4" Click="ToolToggle_Click" Tag="Arrow" ToolTip="Стрелка (клавиша 3)"/>
+                            <ToggleButton x:Name="ToolRect" Content="4 ▭ Рамка" Style="{StaticResource TogglePill}" Padding="6,6" Margin="0,0,4,0" Click="ToolToggle_Click" Tag="Rectangle" ToolTip="Рамка (клавиша 4)"/>
+                            <ToggleButton x:Name="ToolText" Content="5 T Текст" Style="{StaticResource TogglePill}" Padding="6,6" Margin="2,0,2,0" Click="ToolToggle_Click" Tag="Text" ToolTip="Текст (клавиша 5)"/>
+                            <ToggleButton x:Name="ToolNone" Content="0 🖱 Курсор" Style="{StaticResource TogglePill}" Padding="6,6" Margin="4,0,0,0" Click="ToolToggle_Click" Tag="None" ToolTip="Без рисования (клавиша 0)"/>
                         </UniformGrid>
 
                         <!-- Color + Thickness -->

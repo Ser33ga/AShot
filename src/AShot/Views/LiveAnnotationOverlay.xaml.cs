@@ -21,6 +21,17 @@ public partial class LiveAnnotationOverlay : Window
     private Shape? _activeShape;
     private Path? _activeArrow;
 
+    public static readonly string[] PaletteHex =
+    {
+        "#FF3B30", // 1 / F1 Red
+        "#FFD60A", // 2 / F2 Yellow
+        "#30D158", // 3 / F3 Green
+        "#38BDF8", // 4 / F4 Cyan
+        "#FFFFFF"  // 5 / F5 White
+    };
+
+    private int _paletteIndex;
+
     public AnnotationTool CurrentTool { get; set; } = AnnotationTool.Pen;
     public Color CurrentColor { get; set; } = Color.FromRgb(255, 59, 48);
     public double CurrentThickness { get; set; } = 4.5;
@@ -28,6 +39,7 @@ public partial class LiveAnnotationOverlay : Window
 
     public bool IsDrawingMode => _isDrawingMode;
     public event Action<bool>? DrawingModeChanged;
+    public event Action? StyleChanged;
 
     public LiveAnnotationOverlay()
     {
@@ -53,7 +65,52 @@ public partial class LiveAnnotationOverlay : Window
             Undo();
             e.Handled = true;
         };
+        MouseWheel += (_, e) =>
+        {
+            if (!_isDrawingMode) return;
+            AdjustThickness(e.Delta > 0 ? 1.0 : -1.0);
+            e.Handled = true;
+        };
     }
+
+    public void SetTool(AnnotationTool tool)
+    {
+        CurrentTool = tool;
+        StyleChanged?.Invoke();
+    }
+
+    public void SetColorByIndex(int index)
+    {
+        if (index < 0 || index >= PaletteHex.Length) return;
+        _paletteIndex = index;
+        SetColorHex(PaletteHex[index]);
+    }
+
+    public void SetColorHex(string hex)
+    {
+        try
+        {
+            CurrentColor = (Color)ColorConverter.ConvertFromString(hex);
+            int idx = Array.FindIndex(PaletteHex, h => h.Equals(hex, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0) _paletteIndex = idx;
+            StyleChanged?.Invoke();
+        }
+        catch { }
+    }
+
+    public void CycleNextColor()
+    {
+        _paletteIndex = (_paletteIndex + 1) % PaletteHex.Length;
+        SetColorHex(PaletteHex[_paletteIndex]);
+    }
+
+    public void AdjustThickness(double delta)
+    {
+        CurrentThickness = ClampThickness(CurrentThickness + delta);
+        StyleChanged?.Invoke();
+    }
+
+    public static double ClampThickness(double value) => Math.Clamp(Math.Round(value, 1), 2.0, 20.0);
 
     public void SetDrawingMode(bool enabled)
     {

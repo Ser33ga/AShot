@@ -158,4 +158,13 @@ public class CoreServicesTests
         Assert.False(silent.HasAudio);
         Assert.InRange(silent.DurationSec, 64.9, 65.1);
     }
+
+    [Fact]
+    public void LiveAnnotationOverlay_PaletteAndThicknessClamp_WorkCleanly()
+    {
+        Assert.Equal(5, Views.LiveAnnotationOverlay.PaletteHex.Length);
+        Assert.Equal(2.0, Views.LiveAnnotationOverlay.ClampThickness(-5));
+        Assert.Equal(20.0, Views.LiveAnnotationOverlay.ClampThickness(99));
+        Assert.Equal(5.5, Views.LiveAnnotationOverlay.ClampThickness(5.5));
+    }
 }

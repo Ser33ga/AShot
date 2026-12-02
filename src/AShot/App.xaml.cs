@@ -87,6 +87,7 @@ public partial class App : Application
 
         _inputHook.KeyChanged += OnGlobalKeyChanged;
         _inputHook.MouseButtonChanged += OnGlobalMouseChanged;
+        _inputHook.KeyInterceptor = InterceptLiveDrawKey;
 
         _recording.StatusChanged += OnRecordingStatusChanged;
         _recording.RecordingCompleted += OnRecordingCompleted;
@@ -157,17 +158,7 @@ public partial class App : Application
                 break;
 
             case HotkeyAction.ToggleLiveDraw:
-                if (!_recording.IsRecording || _liveOverlay == null)
-                {
-                    Notify("Рисование доступно во время записи", "Сначала начните запись экрана", "#F59E0B");
-                    return;
-                }
-                _liveOverlay.ToggleDrawingMode();
-                Notify(
-                    _liveOverlay.IsDrawingMode ? "Режим обводки ВКЛ" : "Режим обводки ВЫКЛ",
-                    _liveOverlay.IsDrawingMode ? "Рисуйте мышкой • Esc или хоткей — вернуться" : "Клики снова проходят в приложение",
-                    _liveOverlay.IsDrawingMode ? "#FF4655" : "#3B82F6",
-                    1600);
+                ToggleLiveDrawOverlay();
                 break;
 
             case HotkeyAction.StopRecording:
@@ -297,29 +288,141 @@ public partial class App : Application
         return true;
     }
 
+    private void ToggleLiveDrawOverlay()
+    {
+        // Standalone screen drawing even when not recording!
+        if (!_recording.IsRecording)
+        {
+            if (_liveOverlay != null)
+            {
+                CloseLiveOverlays();
+                Notify("Рисование закрыто", "Клики снова проходят в приложения", "#3B82F6", 1400);
+                return;
+            }
+
+            _liveOverlay = new LiveAnnotationOverlay
+            {
+                CurrentThickness = _settings.Current.LivePenThickness,
+                AutoFadeSeconds = _settings.Current.LiveAutoFadeSeconds
+            };
+            _liveOverlay.SetColorHex(_settings.Current.LivePenColor);
+            _liveOverlay.DrawingModeChanged += active =>
+            {
+                if (!active && !_recording.IsRecording)
+                    Dispatcher.BeginInvoke(CloseLiveOverlays);
+            };
+            _liveOverlay.Show();
+            _liveOverlay.SetDrawingMode(true);
+
+            _recordingHud = new RecordingHudWindow(_recording, _liveOverlay, false, null, standaloneDrawMode: true);
+            _recordingHud.Owner = _liveOverlay;
+            _recordingHud.Show();
+
+            _inputHook.Start();
+            Notify("Режим рисования ВКЛ", "1–4 инструменты • F1–F5 / Tab цвета • [ ] / колесо размер • Esc выход", "#FF4655", 2200);
+            return;
+        }
+
+        if (_liveOverlay == null) return;
+        _liveOverlay.ToggleDrawingMode();
+        Notify(
+            _liveOverlay.IsDrawingMode ? "Режим обводки ВКЛ" : "Режим обводки ВЫКЛ",
+            _liveOverlay.IsDrawingMode
+                ? "1–4 инструменты • F1–F5 / Tab цвета • Ctrl+Z / ПКМ отмена • Esc выход"
+                : "Клики снова проходят в приложение",
+            _liveOverlay.IsDrawingMode ? "#FF4655" : "#3B82F6",
+            1800);
+    }
+
+    private bool InterceptLiveDrawKey(uint vk, bool isDown, bool isFirstPress, bool ctrl, bool alt, bool shift)
+    {
+        if (_liveOverlay is not { IsDrawingMode: true })
+            return false;
+
+        // Do not swallow global Ctrl+Alt+* shortcuts (like Stop or ToggleLiveDraw)
+        if (ctrl && alt) return false;
+
+        bool noMods = !ctrl && !alt && !shift;
+        bool triggerOnce = isDown && isFirstPress;
+
+        // 1..4 = Pen / Ellipse / Arrow / Rectangle
+        if (noMods && vk is >= 0x31 and <= 0x34)
+        {
+            if (triggerOnce)
+            {
+                var tool = vk switch
+                {
+                    0x31 => AnnotationTool.Pen,
+                    0x32 => AnnotationTool.Ellipse,
+                    0x33 => AnnotationTool.Arrow,
+                    _ => AnnotationTool.Rectangle
+                };
+                Dispatcher.BeginInvoke(() => _liveOverlay?.SetTool(tool));
+            }
+            return true;
+        }
+
+        // F1..F5 or Shift+1..5 = Colors
+        if (!ctrl && !alt && vk is >= 0x70 and <= 0x74)
+        {
+            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex((int)(vk - 0x70)));
+            return true;
+        }
+        if (shift && !ctrl && !alt && vk is >= 0x31 and <= 0x35)
+        {
+            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex((int)(vk - 0x31)));
+            return true;
+        }
+
+        // Tab = Cycle next color
+        if (noMods && vk == 0x09)
+        {
+            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.CycleNextColor());
+            return true;
+        }
+
+        // [ / - = Thinner brush, ] / + = Thicker brush (allows hold-to-repeat)
+        if (!ctrl && !alt && (vk == 0xDB || vk == 0xBD))
+        {
+            if (isDown) Dispatcher.BeginInvoke(() => _liveOverlay?.AdjustThickness(-1.0));
+            return true;
+        }
+        if (!ctrl && !alt && (vk == 0xDD || vk == 0xBB))
+        {
+            if (isDown) Dispatcher.BeginInvoke(() => _liveOverlay?.AdjustThickness(1.0));
+            return true;
+        }
+
+        // Esc = Exit draw mode
+        if (vk == 0x1B)
+        {
+            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetDrawingMode(false));
+            return true;
+        }
+
+        // Ctrl+Z = Undo last stroke
+        if (ctrl && !alt && vk == 0x5A)
+        {
+            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.Undo());
+            return true;
+        }
+
+        // C = Clear all strokes
+        if (noMods && vk == 0x43)
+        {
+            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.ClearAll());
+            return true;
+        }
+
+        return false;
+    }
+
     private void OnGlobalKeyChanged(uint vk, string label, bool isDown, bool ctrl, bool alt, bool shift)
     {
         if (_recording.IsRecording)
         {
             _keyLogger.LogKey(_recording.Elapsed, label, isDown, ctrl, alt, shift);
             _keyOverlay?.OnKeyEvent(label, isDown, ctrl, alt, shift);
-        }
-
-        // Guaranteed single-fire Esc (exit draw mode), Ctrl+Z (undo), C (clear) during live drawing regardless of focus!
-        if (isDown && _liveOverlay is { IsDrawingMode: true })
-        {
-            if (vk == 0x1B) // Esc
-            {
-                Dispatcher.BeginInvoke(() => _liveOverlay?.SetDrawingMode(false));
-            }
-            else if (vk == 0x5A && ctrl) // Ctrl+Z
-            {
-                Dispatcher.BeginInvoke(() => _liveOverlay?.Undo());
-            }
-            else if (vk == 0x43 && !ctrl && !alt) // C = clear all
-            {
-                Dispatcher.BeginInvoke(() => _liveOverlay?.ClearAll());
-            }
         }
     }
 

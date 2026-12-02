@@ -677,9 +677,25 @@ public partial class EditorWindow : Window
         }
     }
 
+    private static readonly string[] EditorColors = { "#FF3B30", "#FFD60A", "#22C55E", "#38BDF8", "#FFFFFF" };
+
+    private void SelectEditorTool(System.Windows.Controls.Primitives.ToggleButton target)
+        => ToolToggle_Click(target, new RoutedEventArgs());
+
+    private void SelectEditorColorIndex(int idx)
+    {
+        if (idx < 0 || idx >= EditorColors.Length) return;
+        _currentColorHex = EditorColors[idx];
+        UpdateEditorColorHighlight();
+    }
+
     private void EditorWindow_KeyDown(object sender, KeyEventArgs e)
     {
         if (InlineTextBoxBorder.Visibility == Visibility.Visible) return;
+
+        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        bool noMods = Keyboard.Modifiers == ModifierKeys.None;
 
         if (e.Key == Key.Space)
         {
@@ -687,16 +703,56 @@ public partial class EditorWindow : Window
             else PlayPlayback();
             e.Handled = true;
         }
-        else if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.None)
+        else if (e.Key == Key.R && noMods)
         {
             ToggleVoiceoverRecording();
             e.Handled = true;
         }
-        else if (e.Key == Key.Z && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && _annotations.Count > 0)
+        else if (e.Key == Key.Z && ctrl && _annotations.Count > 0)
         {
             _annotations.RemoveAt(_annotations.Count - 1);
             UpdateCounts();
             RedrawAnnotationsForTime(VideoPlayer.Position.TotalSeconds);
+            e.Handled = true;
+        }
+        else if (noMods && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D0)
+        {
+            var btn = e.Key switch
+            {
+                Key.D1 => ToolPen,
+                Key.D2 => ToolEllipse,
+                Key.D3 => ToolArrow,
+                Key.D4 => ToolRect,
+                Key.D5 => ToolText,
+                _ => ToolNone
+            };
+            SelectEditorTool(btn);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.F1 or Key.F2 or Key.F3 or Key.F4 or Key.F5)
+        {
+            SelectEditorColorIndex(e.Key - Key.F1);
+            e.Handled = true;
+        }
+        else if (shift && !ctrl && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5)
+        {
+            SelectEditorColorIndex(e.Key - Key.D1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Tab && noMods)
+        {
+            int cur = Array.FindIndex(EditorColors, c => c.Equals(_currentColorHex, StringComparison.OrdinalIgnoreCase));
+            SelectEditorColorIndex((cur + 1) % EditorColors.Length);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.OemOpenBrackets or Key.OemMinus)
+        {
+            ThicknessSlider.Value = Math.Max(ThicknessSlider.Minimum, ThicknessSlider.Value - 1);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.OemCloseBrackets or Key.OemPlus)
+        {
+            ThicknessSlider.Value = Math.Min(ThicknessSlider.Maximum, ThicknessSlider.Value + 1);
             e.Handled = true;
         }
     }

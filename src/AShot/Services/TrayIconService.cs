@@ -34,9 +34,8 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add("Быстрая запись (последние настройки)", null,
             (_, _) => ActionRequested?.Invoke(HotkeyAction.RecordLastSettings));
 
-        _drawMenuItem = new Forms.ToolStripMenuItem("Обвести на записи", null,
-            (_, _) => ActionRequested?.Invoke(HotkeyAction.ToggleLiveDraw))
-        { Enabled = false };
+        _drawMenuItem = new Forms.ToolStripMenuItem("Обвести / рисовать на экране", null,
+            (_, _) => ActionRequested?.Invoke(HotkeyAction.ToggleLiveDraw));
         menu.Items.Add(_drawMenuItem);
 
         _stopMenuItem = new Forms.ToolStripMenuItem("Остановить запись", null,
@@ -74,7 +73,6 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon.Text = isRecording ? "AShot — ИДЁТ ЗАПИСЬ..." : "AShot — Быстрая запись экрана";
         _recMenuItem.Enabled = !isRecording;
         _stopMenuItem.Enabled = isRecording;
-        _drawMenuItem.Enabled = isRecording;
     }
 
     public static Icon CreateAppIcon(bool isRecording)

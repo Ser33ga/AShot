@@ -66,6 +66,7 @@ public sealed class GlobalInputHook : IDisposable
 
     public event Action<uint, string, bool, bool, bool, bool>? KeyChanged; // vk, label, isDown, ctrl, alt, shift
     public event Action<string, bool, int, int>? MouseButtonChanged;       // label (LMB/RMB/MMB), isDown, x, y
+    public Func<uint, bool, bool, bool, bool, bool, bool>? KeyInterceptor; // (vk, isDown, isFirstPress, ctrl, alt, shift) => swallow
 
     public void Start()
     {
@@ -111,14 +112,20 @@ public sealed class GlobalInputHook : IDisposable
                 var kb = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
                 uint vk = kb.vkCode;
 
+                bool ctrl = Win32.IsKeyDown(Win32.VK_CONTROL);
+                bool alt = Win32.IsKeyDown(Win32.VK_MENU);
+                bool shift = Win32.IsKeyDown(Win32.VK_SHIFT);
+
                 bool emit = isDown ? _pressedVks.Add(vk) : _pressedVks.Remove(vk);
                 if (emit)
                 {
-                    bool ctrl = Win32.IsKeyDown(Win32.VK_CONTROL);
-                    bool alt = Win32.IsKeyDown(Win32.VK_MENU);
-                    bool shift = Win32.IsKeyDown(Win32.VK_SHIFT);
                     string label = FormatVkLabel(vk);
                     KeyChanged?.Invoke(vk, label, isDown, ctrl, alt, shift);
+                }
+
+                if (KeyInterceptor != null && KeyInterceptor(vk, isDown, emit, ctrl, alt, shift))
+                {
+                    return (IntPtr)1;
                 }
             }
         }
