@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="240" viewBox="0 0 960 240" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="960" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F1117"/>
+      <stop offset="60%" stop-color="#171B26"/>
+      <stop offset="100%" stop-color="#1F1622"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="150" cy="120" r="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4655" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FF4655" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="240" rx="20" fill="url(#bg)"/>
+  <rect x="1" y="1" width="958" height="238" rx="19" stroke="#2D3448" stroke-width="2"/>
+  <circle cx="150" cy="120" r="140" fill="url(#glow)"/>
+
+  <!-- App Icon Badge -->
+  <rect x="78" y="48" width="144" height="144" rx="34" fill="#181C26" stroke="#454E6B" stroke-width="4"/>
+  <circle cx="150" cy="120" r="42" fill="#FF4655" fill-opacity="0.24"/>
+  <circle cx="150" cy="120" r="26" fill="#FF4655"/>
+  <circle cx="141" cy="111" r="7" fill="#FFFFFF" fill-opacity="0.8"/>
+
+  <!-- Wordmark & Tagline -->
+  <text x="260" y="108" fill="#F4F6FB" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="60" font-weight="800" letter-spacing="-1">AShot</text>
+  <text x="262" y="148" fill="#9DA6BD" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="21" font-weight="400">Ultra-fast native Windows screen recorder for debugging &amp; instant chat sharing</text>
+
+  <!-- Feature Pills -->
+  <g font-family="Segoe UI, Consolas, sans-serif" font-size="13.5" font-weight="600">
+    <rect x="262" y="168" width="118" height="30" rx="8" fill="#232836" stroke="#363E55"/>
+    <text x="321" y="188" fill="#E6E9F2" text-anchor="middle">60 FPS NVENC</text>
+
+    <rect x="392" y="168" width="126" height="30" rx="8" fill="#232836" stroke="#363E55"/>
+    <text x="455" y="188" fill="#E6E9F2" text-anchor="middle">Live Screen Draw</text>
+
+    <rect x="530" y="168" width="136" height="30" rx="8" fill="#232836" stroke="#363E55"/>
+    <text x="598" y="188" fill="#E6E9F2" text-anchor="middle">Voiceover &amp; GIF</text>
+
+    <rect x="678" y="168" width="128" height="30" rx="8" fill="#232836" stroke="#363E55"/>
+    <text x="742" y="188" fill="#E6E9F2" text-anchor="middle">Keystroke HUD</text>
+
+    <rect x="818" y="168" width="104" height="30" rx="8" fill="#2D1A22" stroke="#FF4655"/>
+    <text x="870" y="188" fill="#FF7B86" text-anchor="middle">2.8 MB .exe</text>
+  </g>
+</svg>

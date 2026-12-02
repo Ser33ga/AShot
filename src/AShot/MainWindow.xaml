@@ -1,0 +1,330 @@
+﻿<Window x:Class="AShot.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AShot — Быстрая запись экрана"
+        Width="1040" Height="680"
+        MinWidth="840" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgPrimary}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="228"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT SIDEBAR -->
+        <Border Grid.Column="0" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0" Padding="14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Brand -->
+                <StackPanel Grid.Row="0" Margin="4,6,4,22">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="#22FF4655" BorderBrush="{StaticResource AccentRed}" BorderThickness="1.2" Margin="0,0,10,0">
+                            <Ellipse Width="10" Height="10" Fill="{StaticResource AccentRed}"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="AShot" Foreground="{StaticResource TextPrimary}" FontSize="18" FontWeight="Bold"/>
+                            <TextBlock x:Name="SidebarStatusText" Text="Готов к записи" Foreground="{StaticResource TextSecondary}" FontSize="11"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Navigation Tabs -->
+                <StackPanel Grid.Row="1">
+                    <ToggleButton x:Name="NavClipsBtn" Content="🎬  Записи" Style="{StaticResource TogglePill}"
+                                  HorizontalContentAlignment="Left" Padding="14,10" Margin="0,0,0,6"
+                                  IsChecked="True" Click="NavTab_Click"/>
+                    <ToggleButton x:Name="NavHotkeysBtn" Content="⌨  Хоткеи" Style="{StaticResource TogglePill}"
+                                  HorizontalContentAlignment="Left" Padding="14,10" Margin="0,0,0,6"
+                                  Click="NavTab_Click"/>
+                    <ToggleButton x:Name="NavSettingsBtn" Content="⚙  Настройки" Style="{StaticResource TogglePill}"
+                                  HorizontalContentAlignment="Left" Padding="14,10" Margin="0,0,0,6"
+                                  Click="NavTab_Click"/>
+                </StackPanel>
+
+                <!-- Bottom Quick Actions -->
+                <StackPanel Grid.Row="2">
+                    <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Последний источник" Foreground="{StaticResource TextSecondary}" FontSize="10.5"/>
+                            <TextBlock x:Name="LastSourceText" Text="Основной монитор" Foreground="{StaticResource TextPrimary}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="QuickRecordBtn" Content="⚡ Быстрая запись" Style="{StaticResource PrimaryButton}" Margin="0,0,0,7" Click="QuickRecordBtn_Click"/>
+                    <Button x:Name="PickRecordBtn" Content="🎯 Запись с выбором..." Style="{StaticResource SecondaryButton}" Margin="0,0,0,7" Click="PickRecordBtn_Click"/>
+                    <Button x:Name="StopRecordBtn" Content="■ Остановить запись" Style="{StaticResource PrimaryButton}" Visibility="Collapsed" Click="StopRecordBtn_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- RIGHT CONTENT AREA -->
+        <Grid Grid.Column="1">
+
+            <!-- TAB 1: CLIPS LIBRARY -->
+            <Grid x:Name="ClipsTab" Margin="22,18,22,18">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Недавние записи" Foreground="{StaticResource TextPrimary}" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock x:Name="ClipsSummaryText" Text="0 клипов" Foreground="{StaticResource TextSecondary}" FontSize="12.5" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="✏ Ред. последний" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="EditLastBtn_Click"/>
+                        <Button Content="📂 Папка" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="OpenOutputFolder_Click"/>
+                        <Button Content="↻" Style="{StaticResource SecondaryButton}" Click="RefreshClips_Click" ToolTip="Обновить список"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Hotkey cheat-sheet strip -->
+                <Border Grid.Row="1" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,14">
+                    <TextBlock x:Name="HotkeyCheatSheetText" Foreground="{StaticResource TextSecondary}" FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- Clips Grid -->
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="MainClipsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource BgSurface}"
+                                        BorderBrush="{StaticResource BorderSubtle}"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        Padding="12"
+                                        Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="168"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Width="156" Height="88" CornerRadius="8" Background="#0B0D13" ClipToBounds="True">
+                                            <Grid>
+                                                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                <Border Background="#CC000000" CornerRadius="5" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="5">
+                                                    <TextBlock Text="{Binding DurationText}" Foreground="White" FontFamily="Consolas" FontSize="11"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,12,0">
+                                            <TextBlock Text="{Binding FileName}" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,4,0,0">
+                                                <Run Text="{Binding DateText, Mode=OneWay}"/>
+                                                <Run Text="   •   "/>
+                                                <Run Text="{Binding SizeText, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="✏ Ред." Style="{StaticResource PrimaryButton}" Padding="12,7" FontSize="12" Margin="0,0,6,0" Click="ClipEdit_Click" Tag="{Binding}"/>
+                                            <Button Content="📎 Файл" Style="{StaticResource SecondaryButton}" Padding="10,7" FontSize="12" Margin="0,0,6,0" Click="ClipCopyFile_Click" Tag="{Binding}" ToolTip="Скопировать файл (Ctrl+V в чат)"/>
+                                            <Button Content="🔗 Путь" Style="{StaticResource SecondaryButton}" Padding="10,7" FontSize="12" Margin="0,0,6,0" Click="ClipCopyPath_Click" Tag="{Binding}" ToolTip="Скопировать путь / промпт"/>
+                                            <Button Content="⌨ Лог" Style="{StaticResource SecondaryButton}" Padding="9,7" FontSize="12" Margin="0,0,6,0" Visibility="{Binding KeyLogVisibility}" Click="ClipOpenLog_Click" Tag="{Binding}" ToolTip="Открыть лог нажатий клавиш (.keys.txt)"/>
+                                            <Button Content="▶" Style="{StaticResource GhostButton}" Padding="9,7" Click="ClipPlay_Click" Tag="{Binding}" ToolTip="Открыть в плеере"/>
+                                            <Button Content="📂" Style="{StaticResource GhostButton}" Padding="9,7" Click="ClipReveal_Click" Tag="{Binding}" ToolTip="Показать в проводнике"/>
+                                            <Button Content="🗑" Style="{StaticResource GhostButton}" Padding="9,7" Click="ClipDelete_Click" Tag="{Binding}" ToolTip="Удалить"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <TextBlock x:Name="MainEmptyClipsText"
+                           Grid.Row="2"
+                           Visibility="Collapsed"
+                           Text="Пока нет ни одной записи. Нажмите «Быстрая запись» слева или используйте глобальный хоткей!"
+                           Foreground="{StaticResource TextSecondary}"
+                           FontSize="14"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="40"/>
+            </Grid>
+
+            <!-- TAB 2: HOTKEYS -->
+            <Grid x:Name="HotkeysTab" Visibility="Collapsed" Margin="22,18,22,18">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Глобальные хоткеи" Foreground="{StaticResource TextPrimary}" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock Text="Работают поверх любых игр и приложений. Кликните по полю, нажмите комбинацию (Backspace — очистить)." Foreground="{StaticResource TextSecondary}" FontSize="12.5" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <Button Content="Сбросить по умолчанию" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}" Click="ResetHotkeys_Click"/>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="HotkeysStackPanel"/>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- TAB 3: SETTINGS -->
+            <Grid x:Name="SettingsTab" Visibility="Collapsed" Margin="22,18,22,18">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Настройки AShot" Foreground="{StaticResource TextPrimary}" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock Text="Сохраняются автоматически и применяются мгновенно" Foreground="{StaticResource TextSecondary}" FontSize="12.5" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,8,12">
+
+                        <!-- Storage Card -->
+                        <Border Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="ПАПКА ЗАПИСЕЙ" Foreground="{StaticResource TextSecondary}" FontSize="11" FontWeight="Bold" Margin="0,0,0,10"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="OutputFolderBox" Style="{StaticResource DarkTextBox}" Margin="0,0,8,0" LostFocus="SettingInput_Changed"/>
+                                    <Button Grid.Column="1" Content="Выбрать..." Style="{StaticResource SecondaryButton}" Click="BrowseOutputFolder_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Video & Audio Defaults -->
+                        <Border Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="ВИДЕО И АУДИО ПО УМОЛЧАНИЮ" Foreground="{StaticResource TextSecondary}" FontSize="11" FontWeight="Bold" Margin="0,0,0,12"/>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Частота кадров (FPS)" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5"/>
+                                        <ComboBox x:Name="SettingsFpsCombo" Style="{StaticResource DarkComboBox}" SelectionChanged="SettingControl_Changed">
+                                            <ComboBoxItem Content="30 FPS (компактнее)" Tag="30"/>
+                                            <ComboBoxItem Content="60 FPS (плавный геймплей)" Tag="60"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Битрейт (Мбит/с)" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5"/>
+                                        <ComboBox x:Name="SettingsBitrateCombo" Style="{StaticResource DarkComboBox}" SelectionChanged="SettingControl_Changed">
+                                            <ComboBoxItem Content="4 Мбит/с (маленькие файлы)" Tag="4"/>
+                                            <ComboBoxItem Content="8 Мбит/с (баланс)" Tag="8"/>
+                                            <ComboBoxItem Content="12 Мбит/с (чёткий текст / 1080p60)" Tag="12"/>
+                                            <ComboBoxItem Content="20 Мбит/с (ультра)" Tag="20"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <WrapPanel Margin="0,2,0,4">
+                                    <CheckBox x:Name="SettingsHwEncCheck" Style="{StaticResource DarkCheckBox}" Content="Аппаратное кодирование GPU (NVENC/MF)" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsCursorCheck" Style="{StaticResource DarkCheckBox}" Content="Захватывать курсор" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsClicksCheck" Style="{StaticResource DarkCheckBox}" Content="Подсветка кликов" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsKeyOverlayCheck" Style="{StaticResource DarkCheckBox}" Content="⌨ Показывать клавиши на экране" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsKeyLogCheck" Style="{StaticResource DarkCheckBox}" Content="Логировать клавиши (.keys.txt)" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsMicCheck" Style="{StaticResource DarkCheckBox}" Content="Записывать микрофон" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsSysAudioCheck" Style="{StaticResource DarkCheckBox}" Content="Записывать звук системы" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Chat Paste Behavior -->
+                        <Border Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="ВСТАВКА В ЧАТ И ДЕЙСТВИЯ ПОСЛЕ ЗАПИСИ" Foreground="{StaticResource TextSecondary}" FontSize="11" FontWeight="Bold" Margin="0,0,0,12"/>
+
+                                <CheckBox x:Name="SettingsAutoCtrlVCheck" Style="{StaticResource DarkCheckBox}" Content="Автоматически нажимать Ctrl+V при хоткее вставки в чат" Margin="0,0,0,8" Click="SettingControl_Changed"/>
+                                <CheckBox x:Name="SettingsAutoCopyCheck" Style="{StaticResource DarkCheckBox}" Content="Сразу копировать MP4-файл в буфер обмена после остановки записи" Margin="0,0,0,8" Click="SettingControl_Changed"/>
+                                <CheckBox x:Name="SettingsAutoEditorCheck" Style="{StaticResource DarkCheckBox}" Content="Автоматически открывать редактор сразу после остановки записи" Margin="0,0,0,12" Click="SettingControl_Changed"/>
+
+                                <TextBlock Text="Шаблон для хоткея «Вставить путь / промпт» (доступны {path} и {name})" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5"/>
+                                <TextBox x:Name="PasteTemplateBox" Style="{StaticResource DarkTextBox}" LostFocus="SettingInput_Changed" Margin="0,0,0,12"/>
+
+                                <TextBlock Text="Формат хоткея «Вставить видео + лог клавиш»" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,5"/>
+                                <ComboBox x:Name="SettingsVideoKeysModeCombo" Style="{StaticResource DarkComboBox}" SelectionChanged="SettingControl_Changed">
+                                    <ComboBoxItem Content="Два пути: .mp4 и .keys.txt (компактно для AI-чатов)" Tag="PathsOnly"/>
+                                    <ComboBoxItem Content="Путь к .mp4 + текст лога клавиш прямо в сообщение" Tag="PathAndInlineLog"/>
+                                    <ComboBoxItem Content="Оба файла CF_HDROP (.mp4 + .keys.txt для Telegram/Discord)" Tag="FilesDrop"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Live Annotation Settings -->
+                        <Border Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="ЖИВАЯ ОБВОДКА ВО ВРЕМЯ ЗАПИСИ" Foreground="{StaticResource TextSecondary}" FontSize="11" FontWeight="Bold" Margin="0,0,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock x:Name="PenThicknessLabel" Text="Толщина кисти: 4.5 px" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,6"/>
+                                        <Slider x:Name="SettingsPenThicknessSlider" Minimum="2" Maximum="12" Value="4.5" ValueChanged="PenSlider_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Авто-исчезновение линий" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,6"/>
+                                        <ComboBox x:Name="SettingsFadeCombo" Style="{StaticResource DarkComboBox}" SelectionChanged="SettingControl_Changed">
+                                            <ComboBoxItem Content="Не исчезать (пока не очистишь)" Tag="0"/>
+                                            <ComboBoxItem Content="Через 2.5 секунды" Tag="2.5"/>
+                                            <ComboBoxItem Content="Через 5 секунд" Tag="5"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- System & FFmpeg -->
+                        <Border Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="СИСТЕМА И ЭКСПОРТ (FFMPEG)" Foreground="{StaticResource TextSecondary}" FontSize="11" FontWeight="Bold" Margin="0,0,0,12"/>
+
+                                <WrapPanel Margin="0,0,0,10">
+                                    <CheckBox x:Name="SettingsStartupCheck" Style="{StaticResource DarkCheckBox}" Content="Запускать вместе с Windows (в трей)" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsMinimizeCloseCheck" Style="{StaticResource DarkCheckBox}" Content="Сворачивать в трей при закрытии окна" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsShowHudCheck" Style="{StaticResource DarkCheckBox}" Content="Показывать плавающий HUD записи" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                    <CheckBox x:Name="SettingsToastsCheck" Style="{StaticResource DarkCheckBox}" Content="Показывать компактные уведомления" Margin="0,0,18,8" Click="SettingControl_Changed"/>
+                                </WrapPanel>
+
+                                <TextBlock x:Name="FfmpegStatusText" Text="Проверка FFmpeg..." Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,6"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="FfmpegPathBox" Style="{StaticResource DarkTextBox}" Margin="0,0,8,0" LostFocus="SettingInput_Changed"/>
+                                    <Button Grid.Column="1" Content="Указать ffmpeg.exe..." Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BrowseFfmpeg_Click"/>
+                                    <Button Grid.Column="2" Content="Авто" Style="{StaticResource SecondaryButton}" Click="AutoDetectFfmpeg_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+        </Grid>
+    </Grid>
+</Window>

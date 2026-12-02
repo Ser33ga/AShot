@@ -1,0 +1,150 @@
+<Window x:Class="AShot.Views.QuickPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AShot — Выбор записи"
+        Width="540"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ResizeMode="NoResize">
+    <Border Background="{StaticResource BgSurface}"
+            BorderBrush="{StaticResource BorderSubtle}"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="20"
+            Margin="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.65" Color="#000000"/>
+        </Border.Effect>
+        <StackPanel>
+            <!-- Header -->
+            <Grid Margin="0,0,0,14" MouseLeftButtonDown="Header_MouseLeftButtonDown" Background="Transparent">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="10" Height="10" Fill="{StaticResource AccentRed}" Margin="0,0,8,0"/>
+                    <TextBlock Text="Начать запись" Foreground="{StaticResource TextPrimary}" FontSize="16" FontWeight="SemiBold"/>
+                </StackPanel>
+                <Button Content="✕" HorizontalAlignment="Right" Style="{StaticResource GhostButton}" Click="CancelBtn_Click"/>
+            </Grid>
+
+            <!-- Mode Selector Pills -->
+            <UniformGrid Columns="3" Margin="0,0,0,14">
+                <ToggleButton x:Name="ModeMonitorBtn" Content="🖥  Монитор" Style="{StaticResource TogglePill}" Margin="0,0,6,0" Click="ModeBtn_Click"/>
+                <ToggleButton x:Name="ModeWindowBtn" Content="❐  Окно" Style="{StaticResource TogglePill}" Margin="3,0" Click="ModeBtn_Click"/>
+                <ToggleButton x:Name="ModeRegionBtn" Content="✂  Область" Style="{StaticResource TogglePill}" Margin="6,0,0,0" Click="ModeBtn_Click"/>
+            </UniformGrid>
+
+            <!-- Monitor Panel -->
+            <StackPanel x:Name="MonitorPanel" Margin="0,0,0,14">
+                <TextBlock Text="Монитор" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,6"/>
+                <ComboBox x:Name="MonitorCombo" Style="{StaticResource DarkComboBox}" DisplayMemberPath="DisplayText"/>
+            </StackPanel>
+
+            <!-- Window Panel -->
+            <StackPanel x:Name="WindowPanel" Visibility="Collapsed" Margin="0,0,0,14">
+                <Grid Margin="0,0,0,6">
+                    <TextBlock Text="Выберите окно" Foreground="{StaticResource TextSecondary}" FontSize="12" VerticalAlignment="Center"/>
+                    <Button Content="↻ Обновить" HorizontalAlignment="Right" Style="{StaticResource GhostButton}" Padding="8,3" FontSize="11.5" Click="RefreshWindows_Click"/>
+                </Grid>
+                <ListBox x:Name="WindowsList"
+                         Height="155"
+                         Background="{StaticResource BgCard}"
+                         BorderBrush="{StaticResource BorderSubtle}"
+                         BorderThickness="1"
+                         Foreground="{StaticResource TextPrimary}"
+                         DisplayMemberPath="DisplayText"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="10,7"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="2,1">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource BgHover}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="#35FF4655"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+                <CheckBox x:Name="WindowIsolatedCheck" Style="{StaticResource DarkCheckBox}" Margin="0,8,0,0"
+                          Content="Изолированный захват WGC (не захватывает окна поверх, но без живой обводки)"/>
+            </StackPanel>
+
+            <!-- Region Panel -->
+            <StackPanel x:Name="RegionPanel" Visibility="Collapsed" Margin="0,0,0,14">
+                <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="RegionSummaryText" Text="Область не выбрана" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" FontSize="13"/>
+                            <TextBlock Text="Нажмите кнопку справа, чтобы выделить прямоугольник на экране" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button Content="Выделить область..." HorizontalAlignment="Right" Style="{StaticResource SecondaryButton}" Click="SelectRegion_Click"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <!-- Audio & Video Quick Options -->
+            <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="MicCheck" Style="{StaticResource DarkCheckBox}" Content="🎤 Микрофон"/>
+                        <ComboBox x:Name="MicCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" DisplayMemberPath="DisplayText"/>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="SysAudioCheck" Style="{StaticResource DarkCheckBox}" Content="🔊 Звук системы"/>
+                        <ComboBox x:Name="SysAudioCombo" Grid.Column="1" Style="{StaticResource DarkComboBox}" DisplayMemberPath="DisplayText"/>
+                    </Grid>
+
+                    <Grid>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                <TextBlock Text="FPS:" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12.5"/>
+                                <ComboBox x:Name="FpsCombo" Width="82" Style="{StaticResource DarkComboBox}" Margin="0,0,16,0">
+                                    <ComboBoxItem Content="30" Tag="30"/>
+                                    <ComboBoxItem Content="60" Tag="60"/>
+                                </ComboBox>
+                                <CheckBox x:Name="ClicksCheck" Style="{StaticResource DarkCheckBox}" Content="Подсветка кликов"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <CheckBox x:Name="KeyOverlayCheck" Style="{StaticResource DarkCheckBox}" Content="⌨ Клавиши на экране" Margin="0,0,16,0"/>
+                                <CheckBox x:Name="KeyLogCheck" Style="{StaticResource DarkCheckBox}" Content="Лог клавиш (.keys.txt)"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Action buttons -->
+            <Grid>
+                <TextBlock Text="Enter — старт  •  Esc — отмена" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Отмена" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="CancelBtn_Click"/>
+                    <Button x:Name="StartBtn" Content="● Начать запись" Style="{StaticResource PrimaryButton}" Click="StartBtn_Click"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

@@ -1,0 +1,56 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore AShot.slnx
+
+      - name: Build Release (x64)
+        run: dotnet build AShot.slnx -c Release --no-restore
+
+      - name: Run unit tests
+        run: dotnet test AShot.slnx -c Release --no-build --verbosity normal
+
+      - name: Publish portable x64 build
+        shell: pwsh
+        run: ./build-release.ps1 -OutDir dist/AShot-portable -Zip
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AShot-win-x64-portable
+          path: dist/*.zip
+
+      - name: Publish self-contained x64 build (on tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: ./build-release.ps1 -OutDir dist/AShot-standalone -SelfContained -Zip
+
+      - name: Create GitHub Release (on tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*.zip
