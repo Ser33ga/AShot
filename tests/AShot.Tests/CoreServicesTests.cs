@@ -167,4 +167,39 @@ public class CoreServicesTests
         Assert.Equal(20.0, Views.LiveAnnotationOverlay.ClampThickness(99));
         Assert.Equal(5.5, Views.LiveAnnotationOverlay.ClampThickness(5.5));
     }
+
+    [Fact]
+    public void DrawHotkeys_AndPresets_CoverAllActionsAndMouseOnlyMode()
+    {
+        var s = new AppSettings();
+        s.EnsureAllHotkeysExist();
+
+        foreach (var act in Enum.GetValues<DrawHotkeyAction>())
+        {
+            Assert.True(s.DrawHotkeys.ContainsKey(act), $"Missing draw hotkey {act}");
+            Assert.False(string.IsNullOrWhiteSpace(HotkeyActionMeta.GetDrawTitle(act)));
+            Assert.False(string.IsNullOrWhiteSpace(HotkeyActionMeta.GetDrawDescription(act)));
+        }
+
+        // Verify matching logic
+        Assert.True(s.DrawHotkeys[DrawHotkeyAction.Undo].Matches(0x5A, ctrl: true, alt: false, shift: false));
+        Assert.False(s.DrawHotkeys[DrawHotkeyAction.Undo].Matches(0x5A, ctrl: false, alt: false, shift: false));
+
+        // Verify Gamer F-Keys preset
+        s.ApplyPreset(HotkeyPreset.GamerFKeys);
+        Assert.False(s.MouseOnlyUiMode);
+        Assert.Equal("F9", s.Hotkeys[HotkeyAction.RecordLastSettings].ToDisplayString());
+        Assert.Equal("NumPad1", s.DrawHotkeys[DrawHotkeyAction.ToolPen].ToDisplayString());
+
+        // Verify Mouse-Only preset disables keyboard interception without deleting bindings
+        s.ApplyPreset(HotkeyPreset.MouseOnly);
+        Assert.True(s.MouseOnlyUiMode);
+        Assert.True(s.DisableDrawKeyboardIntercept);
+
+        // Verify Standard reset restores defaults cleanly
+        s.ApplyPreset(HotkeyPreset.Standard);
+        Assert.False(s.MouseOnlyUiMode);
+        Assert.False(s.DisableDrawKeyboardIntercept);
+        Assert.Equal("1", s.DrawHotkeys[DrawHotkeyAction.ToolPen].ToDisplayString());
+    }
 }

@@ -57,14 +57,16 @@ All hotkeys work globally over games and desktop apps and are fully customizable
 | Paste latest clip **+ Keystroke Log** into active chat | `Ctrl + Alt + L` |
 | Open Recent Clips quick popup | `Ctrl + Alt + H` |
 
-### Drawing Mode Shortcuts (Live Overlay & Editor)
+### Drawing Mode Shortcuts (Fully Rebindable in Inspector + Presets & Mouse-Only Game Mode)
 
-| Shortcut | Action |
+Open **AShot → Хоткеи** to switch between **4 one-click presets** (*Standard `Ctrl+Alt`*, *Gamer `F-Keys`*, *Dev `Ctrl+Shift`*, *Mouse-Only*), toggle **Mouse-Only UI Mode** (zero keyboard hooks/hotkeys so nothing ever interferes in games), or rebind / reset any global or drawing hotkey individually:
+
+| Shortcut (Standard Preset) | Action |
 | --- | --- |
 | `1` / `2` / `3` / `4` (`5` Text, `0` Cursor in Editor) | Switch tool: Pen / Ellipse / Arrow / Rectangle |
-| `F1`–`F5` or `Shift + 1..5` | Pick color (Red / Yellow / Green / Cyan / White) |
+| `F1`–`F5` | Pick color (Red / Yellow / Green / Cyan / White) |
 | `Tab` | Cycle next color |
-| `[` / `]`, `-` / `+`, or Mouse Wheel | Adjust brush thickness |
+| `[` / `]` or Mouse Wheel | Adjust brush thickness |
 | `Ctrl + Z` or Right-Click | Undo last stroke |
 | `C` | Clear all strokes |
 | `Esc` | Exit live drawing mode |

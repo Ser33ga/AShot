@@ -13,8 +13,10 @@ public sealed class TrayIconService : IDisposable
     private readonly Forms.ToolStripMenuItem _recMenuItem;
     private readonly Forms.ToolStripMenuItem _stopMenuItem;
     private readonly Forms.ToolStripMenuItem _drawMenuItem;
+    private readonly Forms.ToolStripMenuItem _mouseOnlyMenuItem;
 
     public event Action<HotkeyAction>? ActionRequested;
+    public event Action<bool>? MouseOnlyModeToggled;
     public event Action? ExitRequested;
 
     public TrayIconService()
@@ -54,6 +56,14 @@ public sealed class TrayIconService : IDisposable
             (_, _) => ActionRequested?.Invoke(HotkeyAction.PasteVideoAndKeysToChat));
 
         menu.Items.Add(new Forms.ToolStripSeparator());
+        _mouseOnlyMenuItem = new Forms.ToolStripMenuItem("Режим: Только мышкой (без клавиш)")
+        {
+            CheckOnClick = true
+        };
+        _mouseOnlyMenuItem.Click += (_, _) => MouseOnlyModeToggled?.Invoke(_mouseOnlyMenuItem.Checked);
+        menu.Items.Add(_mouseOnlyMenuItem);
+
+        menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => ExitRequested?.Invoke());
 
         _notifyIcon = new Forms.NotifyIcon
@@ -73,6 +83,11 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon.Text = isRecording ? "AShot — ИДЁТ ЗАПИСЬ..." : "AShot — Быстрая запись экрана";
         _recMenuItem.Enabled = !isRecording;
         _stopMenuItem.Enabled = isRecording;
+    }
+
+    public void SetMouseOnlyChecked(bool enabled)
+    {
+        _mouseOnlyMenuItem.Checked = enabled;
     }
 
     public static Icon CreateAppIcon(bool isRecording)

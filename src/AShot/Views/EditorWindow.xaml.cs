@@ -693,67 +693,108 @@ public partial class EditorWindow : Window
     {
         if (InlineTextBoxBorder.Visibility == Visibility.Visible) return;
 
-        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        bool noMods = Keyboard.Modifiers == ModifierKeys.None;
+        // Respect game-safe / mouse-only UI mode
+        if (_settings.Current.MouseOnlyUiMode || _settings.Current.DisableDrawKeyboardIntercept)
+            return;
 
-        if (e.Key == Key.Space)
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var mods = Keyboard.Modifiers;
+        bool noMods = mods == ModifierKeys.None;
+
+        if (key == Key.Space && noMods)
         {
             if (_isPlaying) PausePlayback();
             else PlayPlayback();
             e.Handled = true;
+            return;
         }
-        else if (e.Key == Key.R && noMods)
+        if (key == Key.R && noMods)
         {
             ToggleVoiceoverRecording();
             e.Handled = true;
+            return;
         }
-        else if (e.Key == Key.Z && ctrl && _annotations.Count > 0)
+
+        foreach (var (action, binding) in _settings.Current.DrawHotkeys)
         {
-            _annotations.RemoveAt(_annotations.Count - 1);
-            UpdateCounts();
-            RedrawAnnotationsForTime(VideoPlayer.Position.TotalSeconds);
-            e.Handled = true;
-        }
-        else if (noMods && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D0)
-        {
-            var btn = e.Key switch
+            if (!binding.MatchesWpf(key, mods))
+                continue;
+
+            switch (action)
             {
-                Key.D1 => ToolPen,
-                Key.D2 => ToolEllipse,
-                Key.D3 => ToolArrow,
-                Key.D4 => ToolRect,
-                Key.D5 => ToolText,
-                _ => ToolNone
-            };
-            SelectEditorTool(btn);
-            e.Handled = true;
-        }
-        else if (e.Key is Key.F1 or Key.F2 or Key.F3 or Key.F4 or Key.F5)
-        {
-            SelectEditorColorIndex(e.Key - Key.F1);
-            e.Handled = true;
-        }
-        else if (shift && !ctrl && e.Key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5)
-        {
-            SelectEditorColorIndex(e.Key - Key.D1);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Tab && noMods)
-        {
-            int cur = Array.FindIndex(EditorColors, c => c.Equals(_currentColorHex, StringComparison.OrdinalIgnoreCase));
-            SelectEditorColorIndex((cur + 1) % EditorColors.Length);
-            e.Handled = true;
-        }
-        else if (e.Key is Key.OemOpenBrackets or Key.OemMinus)
-        {
-            ThicknessSlider.Value = Math.Max(ThicknessSlider.Minimum, ThicknessSlider.Value - 1);
-            e.Handled = true;
-        }
-        else if (e.Key is Key.OemCloseBrackets or Key.OemPlus)
-        {
-            ThicknessSlider.Value = Math.Min(ThicknessSlider.Maximum, ThicknessSlider.Value + 1);
-            e.Handled = true;
+                case DrawHotkeyAction.ToolPen:
+                    SelectEditorTool(ToolPen);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ToolEllipse:
+                    SelectEditorTool(ToolEllipse);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ToolArrow:
+                    SelectEditorTool(ToolArrow);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ToolRectangle:
+                    SelectEditorTool(ToolRect);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ToolText:
+                    SelectEditorTool(ToolText);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ToolCursor:
+                    SelectEditorTool(ToolNone);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ColorRed:
+                    SelectEditorColorIndex(0);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ColorYellow:
+                    SelectEditorColorIndex(1);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ColorGreen:
+                    SelectEditorColorIndex(2);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ColorCyan:
+                    SelectEditorColorIndex(3);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ColorWhite:
+                    SelectEditorColorIndex(4);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.CycleColor:
+                    int cur = Array.FindIndex(EditorColors, c => c.Equals(_currentColorHex, StringComparison.OrdinalIgnoreCase));
+                    SelectEditorColorIndex((cur + 1) % EditorColors.Length);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.BrushThinner:
+                    ThicknessSlider.Value = Math.Max(ThicknessSlider.Minimum, ThicknessSlider.Value - 1);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.BrushThicker:
+                    ThicknessSlider.Value = Math.Min(ThicknessSlider.Maximum, ThicknessSlider.Value + 1);
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.Undo:
+                    if (_annotations.Count > 0)
+                    {
+                        _annotations.RemoveAt(_annotations.Count - 1);
+                        UpdateCounts();
+                        RedrawAnnotationsForTime(VideoPlayer.Position.TotalSeconds);
+                    }
+                    e.Handled = true;
+                    return;
+                case DrawHotkeyAction.ClearAll:
+                    _annotations.Clear();
+                    UpdateCounts();
+                    RedrawAnnotationsForTime(VideoPlayer.Position.TotalSeconds);
+                    e.Handled = true;
+                    return;
+            }
         }
     }
 

@@ -98,7 +98,9 @@ public partial class App : Application
         ReapplyHotkeys(showConflictToast: false);
 
         _tray.ActionRequested += action => Dispatcher.BeginInvoke(() => TriggerAction(action));
+        _tray.MouseOnlyModeToggled += enabled => Dispatcher.BeginInvoke(() => SetMouseOnlyMode(enabled));
         _tray.ExitRequested += () => Dispatcher.BeginInvoke(ExitApplication);
+        _tray.SetMouseOnlyChecked(_settings.Current.MouseOnlyUiMode);
 
         _library.Refresh();
 
@@ -123,12 +125,36 @@ public partial class App : Application
 
     public void ReapplyHotkeys(bool showConflictToast)
     {
+        _tray?.SetMouseOnlyChecked(_settings.Current.MouseOnlyUiMode);
+
+        if (_settings.Current.MouseOnlyUiMode)
+        {
+            _hotkeys.UnregisterAll();
+            _hotkeys.RegistrationStatus.Clear();
+            return;
+        }
+
         var failed = _hotkeys.ApplyBindings(_settings.Current.Hotkeys);
         if (showConflictToast && failed.Count > 0)
         {
             string names = string.Join(", ", failed.Select(HotkeyActionMeta.GetTitle));
             Notify("Конфликт хоткеев", $"Заняты другой программой: {names}", "#F59E0B", 3600);
         }
+    }
+
+    public void SetMouseOnlyMode(bool enabled)
+    {
+        _settings.Current.MouseOnlyUiMode = enabled;
+        if (enabled)
+            _settings.Current.DisableDrawKeyboardIntercept = true;
+        _settings.Save();
+        ReapplyHotkeys(showConflictToast: false);
+        _mainWindow?.RefreshHotkeysInspectorFromExternal();
+        Notify(
+            enabled ? "Режим: Только мышкой ВКЛ" : "Хоткеи включены",
+            enabled ? "Все клавиши свободны — управление только через HUD и трей" : "Глобальные хоткеи снова активны",
+            enabled ? "#3B82F6" : "#22C55E",
+            2200);
     }
 
     public async void TriggerAction(HotkeyAction action)
@@ -250,20 +276,25 @@ public partial class App : Application
         catch { }
         _liveOverlay.Show();
 
-        // Start input hook during recording for keystroke logging, on-screen keycaps, and guaranteed Esc/Ctrl+Z during drawing
+        // Start input hook only when needed (keystrokes on screen, key logging, or live-draw shortcuts enabled)
         _keyLogger.BeginSession(config.LogKeystrokesToFile);
         if (config.ShowKeystrokesOnScreen)
         {
             _keyOverlay = new KeystrokeOverlayWindow(_recording.ActiveCaptureBoundsPx);
             _keyOverlay.Show();
         }
-        _inputHook.Start();
+        bool needHook = config.LogKeystrokesToFile
+                        || config.ShowKeystrokesOnScreen
+                        || (!_settings.Current.MouseOnlyUiMode && !_settings.Current.DisableDrawKeyboardIntercept);
+        if (needHook)
+            _inputHook.Start();
 
         if (_settings.Current.ShowRecordingHud)
         {
             _recordingHud = new RecordingHudWindow(
                 _recording,
                 _liveOverlay,
+                _settings,
                 keyOverlayInitiallyOn: _keyOverlay != null,
                 onToggleKeyOverlay: ToggleKeystrokeOverlayLive);
             // Setting Owner keeps RecordingHudWindow permanently ABOVE LiveAnnotationOverlay in Z-order!
@@ -314,21 +345,27 @@ public partial class App : Application
             _liveOverlay.Show();
             _liveOverlay.SetDrawingMode(true);
 
-            _recordingHud = new RecordingHudWindow(_recording, _liveOverlay, false, null, standaloneDrawMode: true);
+            _recordingHud = new RecordingHudWindow(_recording, _liveOverlay, _settings, false, null, standaloneDrawMode: true);
             _recordingHud.Owner = _liveOverlay;
             _recordingHud.Show();
 
-            _inputHook.Start();
-            Notify("Режим рисования ВКЛ", "1–4 инструменты • F1–F5 / Tab цвета • [ ] / колесо размер • Esc выход", "#FF4655", 2200);
+            if (!_settings.Current.MouseOnlyUiMode && !_settings.Current.DisableDrawKeyboardIntercept)
+                _inputHook.Start();
+            Notify("Режим рисования ВКЛ",
+                (_settings.Current.MouseOnlyUiMode || _settings.Current.DisableDrawKeyboardIntercept)
+                    ? "Режим только мышкой • Нажмите «Готово» на панели для выхода"
+                    : "Рисуйте на экране • Инструменты и цвета переключаются хоткеями или на панели",
+                "#FF4655", 2200);
             return;
         }
 
         if (_liveOverlay == null) return;
         _liveOverlay.ToggleDrawingMode();
+        bool mouseOnlyDraw = _settings.Current.MouseOnlyUiMode || _settings.Current.DisableDrawKeyboardIntercept;
         Notify(
             _liveOverlay.IsDrawingMode ? "Режим обводки ВКЛ" : "Режим обводки ВЫКЛ",
             _liveOverlay.IsDrawingMode
-                ? "1–4 инструменты • F1–F5 / Tab цвета • Ctrl+Z / ПКМ отмена • Esc выход"
+                ? (mouseOnlyDraw ? "Управление инструментами мышкой на панели • ПКМ — отмена" : "Хоткеи рисования активны • ПКМ — отмена")
                 : "Клики снова проходят в приложение",
             _liveOverlay.IsDrawingMode ? "#FF4655" : "#3B82F6",
             1800);
@@ -339,79 +376,69 @@ public partial class App : Application
         if (_liveOverlay is not { IsDrawingMode: true })
             return false;
 
-        // Do not swallow global Ctrl+Alt+* shortcuts (like Stop or ToggleLiveDraw)
+        // Game-safe mode: do NOT intercept or swallow any keyboard keys!
+        if (_settings.Current.MouseOnlyUiMode || _settings.Current.DisableDrawKeyboardIntercept)
+            return false;
+
+        // Never swallow global Ctrl+Alt+* shortcuts (like Stop or ToggleLiveDraw)
         if (ctrl && alt) return false;
 
-        bool noMods = !ctrl && !alt && !shift;
+        var drawKeys = _settings.Current.DrawHotkeys;
         bool triggerOnce = isDown && isFirstPress;
 
-        // 1..4 = Pen / Ellipse / Arrow / Rectangle
-        if (noMods && vk is >= 0x31 and <= 0x34)
+        foreach (var (action, binding) in drawKeys)
         {
-            if (triggerOnce)
+            if (!binding.Matches(vk, ctrl, alt, shift))
+                continue;
+
+            switch (action)
             {
-                var tool = vk switch
-                {
-                    0x31 => AnnotationTool.Pen,
-                    0x32 => AnnotationTool.Ellipse,
-                    0x33 => AnnotationTool.Arrow,
-                    _ => AnnotationTool.Rectangle
-                };
-                Dispatcher.BeginInvoke(() => _liveOverlay?.SetTool(tool));
+                case DrawHotkeyAction.ToolPen:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetTool(AnnotationTool.Pen));
+                    return true;
+                case DrawHotkeyAction.ToolEllipse:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetTool(AnnotationTool.Ellipse));
+                    return true;
+                case DrawHotkeyAction.ToolArrow:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetTool(AnnotationTool.Arrow));
+                    return true;
+                case DrawHotkeyAction.ToolRectangle:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetTool(AnnotationTool.Rectangle));
+                    return true;
+                case DrawHotkeyAction.ColorRed:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex(0));
+                    return true;
+                case DrawHotkeyAction.ColorYellow:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex(1));
+                    return true;
+                case DrawHotkeyAction.ColorGreen:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex(2));
+                    return true;
+                case DrawHotkeyAction.ColorCyan:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex(3));
+                    return true;
+                case DrawHotkeyAction.ColorWhite:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex(4));
+                    return true;
+                case DrawHotkeyAction.CycleColor:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.CycleNextColor());
+                    return true;
+                case DrawHotkeyAction.BrushThinner:
+                    if (isDown) Dispatcher.BeginInvoke(() => _liveOverlay?.AdjustThickness(-1.0));
+                    return true;
+                case DrawHotkeyAction.BrushThicker:
+                    if (isDown) Dispatcher.BeginInvoke(() => _liveOverlay?.AdjustThickness(1.0));
+                    return true;
+                case DrawHotkeyAction.Undo:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.Undo());
+                    return true;
+                case DrawHotkeyAction.ClearAll:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.ClearAll());
+                    return true;
+                case DrawHotkeyAction.ExitDrawMode:
+                    if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetDrawingMode(false));
+                    return true;
             }
-            return true;
-        }
-
-        // F1..F5 or Shift+1..5 = Colors
-        if (!ctrl && !alt && vk is >= 0x70 and <= 0x74)
-        {
-            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex((int)(vk - 0x70)));
-            return true;
-        }
-        if (shift && !ctrl && !alt && vk is >= 0x31 and <= 0x35)
-        {
-            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetColorByIndex((int)(vk - 0x31)));
-            return true;
-        }
-
-        // Tab = Cycle next color
-        if (noMods && vk == 0x09)
-        {
-            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.CycleNextColor());
-            return true;
-        }
-
-        // [ / - = Thinner brush, ] / + = Thicker brush (allows hold-to-repeat)
-        if (!ctrl && !alt && (vk == 0xDB || vk == 0xBD))
-        {
-            if (isDown) Dispatcher.BeginInvoke(() => _liveOverlay?.AdjustThickness(-1.0));
-            return true;
-        }
-        if (!ctrl && !alt && (vk == 0xDD || vk == 0xBB))
-        {
-            if (isDown) Dispatcher.BeginInvoke(() => _liveOverlay?.AdjustThickness(1.0));
-            return true;
-        }
-
-        // Esc = Exit draw mode
-        if (vk == 0x1B)
-        {
-            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.SetDrawingMode(false));
-            return true;
-        }
-
-        // Ctrl+Z = Undo last stroke
-        if (ctrl && !alt && vk == 0x5A)
-        {
-            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.Undo());
-            return true;
-        }
-
-        // C = Clear all strokes
-        if (noMods && vk == 0x43)
-        {
-            if (triggerOnce) Dispatcher.BeginInvoke(() => _liveOverlay?.ClearAll());
-            return true;
         }
 
         return false;

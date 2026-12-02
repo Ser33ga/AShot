@@ -121,141 +121,292 @@ public partial class MainWindow : Window
         LastSourceText.Text = _settings.Current.LastCapture.GetShortSummary();
 
         var hk = _settings.Current.Hotkeys;
-        HotkeyCheatSheetText.Text =
-            $"Запись (выбор): {hk[HotkeyAction.RecordWithPicker].ToDisplayString()}   •   " +
-            $"Быстрая запись: {hk[HotkeyAction.RecordLastSettings].ToDisplayString()}   •   " +
-            $"Обвести: {hk[HotkeyAction.ToggleLiveDraw].ToDisplayString()}   •   " +
-            $"Стоп: {hk[HotkeyAction.StopRecording].ToDisplayString()}   •   " +
-            $"Ред.: {hk[HotkeyAction.EditLastClip].ToDisplayString()}   •   " +
-            $"Вставить файл: {hk[HotkeyAction.PasteFileToChat].ToDisplayString()}   •   " +
-            $"Вставить путь: {hk[HotkeyAction.PastePathToChat].ToDisplayString()}   •   " +
-            $"Видео+клавиши: {hk[HotkeyAction.PasteVideoAndKeysToChat].ToDisplayString()}";
+        if (_settings.Current.MouseOnlyUiMode)
+        {
+            HotkeyCheatSheetText.Text =
+                "🖱 Включён игровой режим «Только UI мышкой» — все глобальные хоткеи и перехват клавиш отключены (управление через окно, трей и HUD).";
+        }
+        else
+        {
+            HotkeyCheatSheetText.Text =
+                $"Запись (выбор): {hk[HotkeyAction.RecordWithPicker].ToDisplayString()}   •   " +
+                $"Быстрая запись: {hk[HotkeyAction.RecordLastSettings].ToDisplayString()}   •   " +
+                $"Обвести: {hk[HotkeyAction.ToggleLiveDraw].ToDisplayString()}   •   " +
+                $"Стоп: {hk[HotkeyAction.StopRecording].ToDisplayString()}   •   " +
+                $"Ред.: {hk[HotkeyAction.EditLastClip].ToDisplayString()}   •   " +
+                $"Файл: {hk[HotkeyAction.PasteFileToChat].ToDisplayString()}   •   " +
+                $"Путь: {hk[HotkeyAction.PastePathToChat].ToDisplayString()}   •   " +
+                $"Видео+клавиши: {hk[HotkeyAction.PasteVideoAndKeysToChat].ToDisplayString()}";
+        }
     }
 
-    // === HOTKEYS PANEL ===
+    public void RefreshHotkeysInspectorFromExternal()
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            RefreshClipsUiState();
+            BuildHotkeysPanel();
+        });
+    }
+
+    // === HOTKEYS INSPECTOR PANEL ===
+    private void SyncPresetAndModeUi()
+    {
+        _isLoadingUi = true;
+        var s = _settings.Current;
+        MouseOnlyModeCheck.IsChecked = s.MouseOnlyUiMode;
+        DisableDrawInterceptCheck.IsChecked = s.DisableDrawKeyboardIntercept;
+        DisableDrawInterceptCheck.IsEnabled = !s.MouseOnlyUiMode;
+
+        string active = s.MouseOnlyUiMode ? "MouseOnly" : s.ActiveHotkeyPreset;
+        PresetStandardBtn.IsChecked = active == nameof(HotkeyPreset.Standard);
+        PresetGamerBtn.IsChecked = active == nameof(HotkeyPreset.GamerFKeys);
+        PresetDevBtn.IsChecked = active == nameof(HotkeyPreset.DevCtrlShift);
+        PresetMouseOnlyBtn.IsChecked = active == nameof(HotkeyPreset.MouseOnly);
+        _isLoadingUi = false;
+    }
+
+    private void PresetBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Primitives.ToggleButton tb &&
+            tb.Tag is string tag &&
+            Enum.TryParse<HotkeyPreset>(tag, out var preset))
+        {
+            _settings.Current.ApplyPreset(preset);
+            _settings.Save();
+            _app.ReapplyHotkeys(showConflictToast: preset != HotkeyPreset.MouseOnly);
+            RefreshClipsUiState();
+            BuildHotkeysPanel();
+
+            string label = preset switch
+            {
+                HotkeyPreset.GamerFKeys => "Геймерский (F-клавиши)",
+                HotkeyPreset.DevCtrlShift => "Dev (Ctrl+Shift)",
+                HotkeyPreset.MouseOnly => "Только мышкой (0 клавиш)",
+                _ => "Стандарт (Ctrl+Alt)"
+            };
+            ToastNotificationWindow.ShowToast("Пресет применён", label, "#3B82F6");
+        }
+    }
+
+    private void HotkeyModeCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingUi) return;
+
+        bool mouseOnly = MouseOnlyModeCheck.IsChecked == true;
+        _settings.Current.MouseOnlyUiMode = mouseOnly;
+        if (mouseOnly)
+        {
+            _settings.Current.DisableDrawKeyboardIntercept = true;
+            _settings.Current.ActiveHotkeyPreset = nameof(HotkeyPreset.MouseOnly);
+        }
+        else
+        {
+            _settings.Current.DisableDrawKeyboardIntercept = DisableDrawInterceptCheck.IsChecked == true;
+            if (_settings.Current.ActiveHotkeyPreset == nameof(HotkeyPreset.MouseOnly))
+                _settings.Current.ActiveHotkeyPreset = "Custom";
+        }
+
+        _settings.Save();
+        _app.ReapplyHotkeys(showConflictToast: !mouseOnly);
+        RefreshClipsUiState();
+        BuildHotkeysPanel();
+    }
+
     private void BuildHotkeysPanel()
     {
+        SyncPresetAndModeUi();
         HotkeysStackPanel.Children.Clear();
-        var actions = Enum.GetValues<HotkeyAction>();
 
-        foreach (var action in actions)
-        {
-            var binding = _settings.Current.Hotkeys.TryGetValue(action, out var b) ? b : new HotkeyBinding();
-            bool ok = !_hotkeys.RegistrationStatus.TryGetValue(action, out bool regOk) || regOk;
+        bool mouseOnly = _settings.Current.MouseOnlyUiMode;
+        bool drawKeysOff = mouseOnly || _settings.Current.DisableDrawKeyboardIntercept;
 
-            var card = new Border
+        // SECTION 1 HEADER: GLOBAL HOTKEYS
+        HotkeysStackPanel.Children.Add(BuildSectionHeader(
+            mouseOnly ? "ГЛОБАЛЬНЫЕ ХОТКЕИ (ОТКЛЮЧЕНЫ — РЕЖИМ ТОЛЬКО МЫШКОЙ)" : "ГЛОБАЛЬНЫЕ ХОТКЕИ",
+            "Сбросить глобальные",
+            (_, _) =>
             {
-                Background = (Brush)FindResource("BgSurface"),
-                BorderBrush = (Brush)FindResource("BorderSubtle"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14, 11, 14, 11),
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-            info.Children.Add(new TextBlock
-            {
-                Text = HotkeyActionMeta.GetTitle(action),
-                Foreground = (Brush)FindResource("TextPrimary"),
-                FontSize = 13.5,
-                FontWeight = FontWeights.SemiBold
-            });
-            info.Children.Add(new TextBlock
-            {
-                Text = HotkeyActionMeta.GetDescription(action),
-                Foreground = (Brush)FindResource("TextSecondary"),
-                FontSize = 11.5,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 2, 0, 0)
-            });
-
-            if (!ok)
-            {
-                info.Children.Add(new TextBlock
-                {
-                    Text = "⚠ Комбинация занята другой программой — выберите другую",
-                    Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11)),
-                    FontSize = 11,
-                    Margin = new Thickness(0, 3, 0, 0)
-                });
-            }
-
-            var hkBox = new HotkeyBox
-            {
-                Binding = binding,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            hkBox.CaptureStateChanged += capturing =>
-            {
-                if (capturing) _hotkeys.UnregisterAll();
-                else _app.ReapplyHotkeys(showConflictToast: false);
-            };
-
-            hkBox.BindingChanged += newBinding =>
-            {
-                _settings.Current.Hotkeys[action] = newBinding;
+                _settings.Current.Hotkeys = AppSettings.CreateDefaultHotkeys();
+                _settings.Current.ActiveHotkeyPreset = "Custom";
                 _settings.Save();
-                _app.ReapplyHotkeys(showConflictToast: true);
+                _app.ReapplyHotkeys(showConflictToast: !mouseOnly);
                 RefreshClipsUiState();
                 BuildHotkeysPanel();
-            };
+                ToastNotificationWindow.ShowToast("Глобальные хоткеи сброшены", "Восстановлены значения по умолчанию", "#3B82F6");
+            }));
 
-            Grid.SetColumn(info, 0);
-            Grid.SetColumn(hkBox, 1);
-            grid.Children.Add(info);
-            grid.Children.Add(hkBox);
-            card.Child = grid;
+        foreach (var action in Enum.GetValues<HotkeyAction>())
+        {
+            var binding = _settings.Current.Hotkeys.TryGetValue(action, out var b) ? b : new HotkeyBinding();
+            bool ok = mouseOnly || !_hotkeys.RegistrationStatus.TryGetValue(action, out bool regOk) || regOk;
+
+            var card = BuildHotkeyRowCard(
+                HotkeyActionMeta.GetTitle(action),
+                HotkeyActionMeta.GetDescription(action),
+                binding,
+                ok ? null : "⚠ Комбинация занята другой программой — выберите другую",
+                dimmed: mouseOnly,
+                onCapturingChanged: capturing =>
+                {
+                    if (capturing) _hotkeys.UnregisterAll();
+                    else _app.ReapplyHotkeys(showConflictToast: false);
+                },
+                onBindingChanged: newBinding =>
+                {
+                    _settings.Current.Hotkeys[action] = newBinding;
+                    _settings.Current.ActiveHotkeyPreset = "Custom";
+                    _settings.Save();
+                    _app.ReapplyHotkeys(showConflictToast: !mouseOnly);
+                    RefreshClipsUiState();
+                    BuildHotkeysPanel();
+                });
+
             HotkeysStackPanel.Children.Add(card);
         }
 
-        // Drawing mode shortcuts reference card
-        var drawCard = new Border
+        // SECTION 2 HEADER: DRAWING MODE HOTKEYS
+        HotkeysStackPanel.Children.Add(BuildSectionHeader(
+            drawKeysOff
+                ? "ХОТКЕИ РИСОВАНИЯ (ОТКЛЮЧЕНЫ — ПЕРЕКЛЮЧЕНИЕ ТОЛЬКО МЫШКОЙ)"
+                : "ХОТКЕИ РЕЖИМА РИСОВАНИЯ (ЖИВАЯ ОБВОДКА И РЕДАКТОР)",
+            "Сбросить рисование",
+            (_, _) =>
+            {
+                _settings.Current.DrawHotkeys = AppSettings.CreateDefaultDrawHotkeys();
+                _settings.Save();
+                BuildHotkeysPanel();
+                ToastNotificationWindow.ShowToast("Хоткеи рисования сброшены", "Восстановлены 1–4, F1–F5, Tab, [ ], Ctrl+Z, C, Esc", "#3B82F6");
+            },
+            topMargin: 16));
+
+        foreach (var drawAction in Enum.GetValues<DrawHotkeyAction>())
         {
-            Background = (Brush)FindResource("BgCard"),
-            BorderBrush = (Brush)FindResource("BorderSubtle"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(14, 12, 14, 12),
-            Margin = new Thickness(0, 8, 0, 8)
-        };
-        var drawStack = new StackPanel();
-        drawStack.Children.Add(new TextBlock
+            var binding = _settings.Current.DrawHotkeys.TryGetValue(drawAction, out var b) ? b : new HotkeyBinding();
+
+            var card = BuildHotkeyRowCard(
+                HotkeyActionMeta.GetDrawTitle(drawAction),
+                HotkeyActionMeta.GetDrawDescription(drawAction),
+                binding,
+                warningText: null,
+                dimmed: drawKeysOff,
+                onCapturingChanged: capturing =>
+                {
+                    if (capturing) _hotkeys.UnregisterAll();
+                    else _app.ReapplyHotkeys(showConflictToast: false);
+                },
+                onBindingChanged: newBinding =>
+                {
+                    _settings.Current.DrawHotkeys[drawAction] = newBinding;
+                    _settings.Current.ActiveHotkeyPreset = "Custom";
+                    _settings.Save();
+                    BuildHotkeysPanel();
+                });
+
+            HotkeysStackPanel.Children.Add(card);
+        }
+    }
+
+    private Grid BuildSectionHeader(string title, string resetLabel, RoutedEventHandler onReset, double topMargin = 2)
+    {
+        var g = new Grid { Margin = new Thickness(2, topMargin, 2, 8) };
+        g.Children.Add(new TextBlock
         {
-            Text = "ХОТКЕИ ВНУТРИ РЕЖИМА РИСОВАНИЯ (ЖИВАЯ ОБВОДКА И РЕДАКТОР)",
+            Text = title,
             Foreground = (Brush)FindResource("TextSecondary"),
             FontSize = 11,
             FontWeight = FontWeights.Bold,
-            Margin = new Thickness(0, 0, 0, 6)
+            VerticalAlignment = VerticalAlignment.Center
         });
-        drawStack.Children.Add(new TextBlock
+        var btn = new Button
         {
-            Text = "1–4 (5 текст, 0 курсор в ред.) — инструменты (Кисть / Овал / Стрелка / Рамка)\n" +
-                   "F1–F5 или Shift+1..5 — выбор цвета   •   Tab — следующий цвет по кругу\n" +
-                   "[ / ] или - / + или колесо мыши — толщина кисти\n" +
-                   "Ctrl+Z или ПКМ — отмена штриха   •   C — очистить всё   •   Esc — выйти из рисования",
+            Content = $"↺ {resetLabel}",
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Style = (Style)FindResource("GhostButton"),
+            Padding = new Thickness(8, 3, 8, 3),
+            FontSize = 11.5
+        };
+        btn.Click += onReset;
+        g.Children.Add(btn);
+        return g;
+    }
+
+    private Border BuildHotkeyRowCard(
+        string title,
+        string description,
+        HotkeyBinding binding,
+        string? warningText,
+        bool dimmed,
+        Action<bool> onCapturingChanged,
+        Action<HotkeyBinding> onBindingChanged)
+    {
+        var card = new Border
+        {
+            Background = (Brush)FindResource("BgSurface"),
+            BorderBrush = (Brush)FindResource("BorderSubtle"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 10, 14, 10),
+            Margin = new Thickness(0, 0, 0, 7),
+            Opacity = dimmed ? 0.52 : 1.0
+        };
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        info.Children.Add(new TextBlock
+        {
+            Text = title,
             Foreground = (Brush)FindResource("TextPrimary"),
-            FontSize = 12,
-            LineHeight = 20,
-            TextWrapping = TextWrapping.Wrap
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold
         });
-        drawCard.Child = drawStack;
-        HotkeysStackPanel.Children.Add(drawCard);
+        info.Children.Add(new TextBlock
+        {
+            Text = description,
+            Foreground = (Brush)FindResource("TextSecondary"),
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+
+        if (!string.IsNullOrWhiteSpace(warningText))
+        {
+            info.Children.Add(new TextBlock
+            {
+                Text = warningText,
+                Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11)),
+                FontSize = 11,
+                Margin = new Thickness(0, 3, 0, 0)
+            });
+        }
+
+        var hkBox = new HotkeyBox
+        {
+            Binding = binding,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        hkBox.CaptureStateChanged += onCapturingChanged;
+        hkBox.BindingChanged += onBindingChanged;
+
+        Grid.SetColumn(info, 0);
+        Grid.SetColumn(hkBox, 1);
+        grid.Children.Add(info);
+        grid.Children.Add(hkBox);
+        card.Child = grid;
+        return card;
     }
 
     private void ResetHotkeys_Click(object sender, RoutedEventArgs e)
     {
-        _settings.Current.Hotkeys = AppSettings.CreateDefaultHotkeys();
+        _settings.Current.ApplyPreset(HotkeyPreset.Standard);
         _settings.Save();
         _app.ReapplyHotkeys(showConflictToast: true);
         RefreshClipsUiState();
         BuildHotkeysPanel();
-        ToastNotificationWindow.ShowToast("Хоткеи сброшены", "Восстановлены комбинации по умолчанию", "#3B82F6");
+        ToastNotificationWindow.ShowToast("Все хоткеи сброшены", "Восстановлен стандартный пресет (глобальные + рисование)", "#3B82F6");
     }
 
     // === SETTINGS ===

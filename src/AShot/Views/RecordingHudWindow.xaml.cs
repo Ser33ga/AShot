@@ -13,6 +13,7 @@ public partial class RecordingHudWindow : Window
 {
     private readonly RecordingService _recording;
     private readonly LiveAnnotationOverlay _overlay;
+    private readonly SettingsService _settings;
     private readonly Func<bool>? _onToggleKeyOverlay;
     private readonly DispatcherTimer _tickTimer;
     private readonly bool _standaloneDrawMode;
@@ -22,6 +23,7 @@ public partial class RecordingHudWindow : Window
     public RecordingHudWindow(
         RecordingService recording,
         LiveAnnotationOverlay overlay,
+        SettingsService settings,
         bool keyOverlayInitiallyOn,
         Func<bool>? onToggleKeyOverlay = null,
         bool standaloneDrawMode = false)
@@ -29,6 +31,7 @@ public partial class RecordingHudWindow : Window
         InitializeComponent();
         _recording = recording;
         _overlay = overlay;
+        _settings = settings;
         _keyOverlayOn = keyOverlayInitiallyOn;
         _onToggleKeyOverlay = onToggleKeyOverlay;
         _standaloneDrawMode = standaloneDrawMode;
@@ -50,6 +53,7 @@ public partial class RecordingHudWindow : Window
                 DrawToolbar.Visibility = Visibility.Visible;
             }
 
+            ApplyDynamicLabels();
             var wa = SystemParameters.WorkArea;
             Left = wa.Left + (wa.Width - ActualWidth) / 2;
             Top = wa.Top + 14;
@@ -66,6 +70,32 @@ public partial class RecordingHudWindow : Window
         _tickTimer.Tick += (_, _) => UpdateTimerUi();
         if (!_standaloneDrawMode)
             _tickTimer.Start();
+    }
+
+    private void ApplyDynamicLabels()
+    {
+        bool noKeys = _settings.Current.MouseOnlyUiMode || _settings.Current.DisableDrawKeyboardIntercept;
+        var dk = _settings.Current.DrawHotkeys;
+
+        string Hint(DrawHotkeyAction a) => (!noKeys && dk.TryGetValue(a, out var b) && b.Enabled && b.VirtualKey != 0)
+            ? $" ({b.ToDisplayString()})"
+            : "";
+
+        ToolPenBtn.Content = "Кисть";
+        ToolEllipseBtn.Content = "Овал";
+        ToolArrowBtn.Content = "Стрелка";
+        ToolRectBtn.Content = "Рамка";
+
+        ToolPenBtn.ToolTip = $"Кисть{Hint(DrawHotkeyAction.ToolPen)}";
+        ToolEllipseBtn.ToolTip = $"Овал / круг{Hint(DrawHotkeyAction.ToolEllipse)}";
+        ToolArrowBtn.ToolTip = $"Стрелка{Hint(DrawHotkeyAction.ToolArrow)}";
+        ToolRectBtn.ToolTip = $"Рамка{Hint(DrawHotkeyAction.ToolRectangle)}";
+
+        ColorRedBtn.ToolTip = $"Красный{Hint(DrawHotkeyAction.ColorRed)}";
+        ColorYellowBtn.ToolTip = $"Жёлтый{Hint(DrawHotkeyAction.ColorYellow)}";
+        ColorGreenBtn.ToolTip = $"Зелёный{Hint(DrawHotkeyAction.ColorGreen)}";
+        ColorCyanBtn.ToolTip = $"Голубой{Hint(DrawHotkeyAction.ColorCyan)}";
+        ColorWhiteBtn.ToolTip = $"Белый{Hint(DrawHotkeyAction.ColorWhite)}";
     }
 
     private void OnOverlayStyleChanged()
